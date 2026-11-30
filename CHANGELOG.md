@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+- User-facing messages are translatable ([#31](https://github.com/ArtisanPack-UI/apple-oauth/issues/31)). The package ships every string in `lang/en.json`, loads it as a JSON catalogue, and publishes the catalogues to `lang/vendor/apple-oauth/` with `php artisan vendor:publish --tag=apple-oauth-lang`, where an app can override individual strings. The read-only `config` driver and missing-`cms-framework` messages now go through `__()` like the rest.
+- CI checks that `lang/en.json` holds exactly the keys used in `src/`, and that every other `lang/{locale}.json` translates each key without dropping a placeholder or plural form.
+
 ### Security
 - Broker mode signs `/authorize` links with `hash_hmac( 'sha256', 'jmwd-workshop:oauth-authorize', $secretPart )` instead of the SHA-256 of the site secret's plain part, which is the hash the broker stores ([#28](https://github.com/ArtisanPack-UI/apple-oauth/issues/28)). Brokers that dropped the old key refused every link with a `403`. `BrokerCredentials::SIGNING_KEY_LABEL` holds the label. Sites registered before the broker switched keys need a new site secret from the broker admin (or must register again).
 

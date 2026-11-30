@@ -63,7 +63,7 @@ class ConfigDriver implements ConfigurationRepository
     public function save( array $credentials ): void
     {
         throw new RuntimeException(
-            'The config driver is read-only. Switch to the database driver to persist credentials.',
+            __( 'The config driver is read-only. Switch to the database driver to persist credentials.' ),
         );
     }
 

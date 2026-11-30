@@ -35,6 +35,10 @@ namespace Tests\Unit\Configuration;
 use ArtisanPackUI\AppleOAuth\Configuration\CmsSettingsDriver;
 use Illuminate\Encryption\Encrypter;
 use RuntimeException;
+use Tests\TestCase;
+
+// The guard's message goes through `__()`, which needs the translator.
+uses( TestCase::class );
 
 beforeEach( function (): void {
     $GLOBALS[ '__ap_apple_hide_cms_helpers' ] = true;
