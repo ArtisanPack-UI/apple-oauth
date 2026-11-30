@@ -115,6 +115,27 @@ it( 'maps every English key to itself', function (): void {
     }
 } );
 
+it( 'ships every required locale', function (): void {
+    $locales = appleOAuthTranslatedLocales();
+    sort( $locales );
+
+    expect( $locales )->toBe( [ 'ar', 'de', 'es', 'fr', 'it', 'ja', 'pt_BR', 'zh_CN' ] );
+} );
+
+it( 'leaves no string untranslated in any locale', function (): void {
+    $untranslated = [];
+
+    foreach ( appleOAuthTranslatedLocales() as $locale ) {
+        foreach ( appleOAuthCatalogue( $locale ) as $key => $value ) {
+            if ( $key === $value ) {
+                $untranslated[] = $locale . ': "' . $key . '"';
+            }
+        }
+    }
+
+    expect( $untranslated )->toBe( [] );
+} );
+
 it( 'holds exactly the keys used in src', function (): void {
     $source  = appleOAuthSourceKeys();
     $english = array_keys( appleOAuthCatalogue( 'en' ) );

@@ -61,3 +61,16 @@ it( 'fills placeholders in translated messages', function (): void {
     expect( __( 'Apple token refresh failed: :error', [ 'error' => 'invalid_grant' ] ) )
         ->toBe( 'Apple token refresh failed: invalid_grant' );
 } );
+
+it( 'resolves the package strings in each shipped locale', function ( string $locale ): void {
+    $catalogue = json_decode( (string) file_get_contents( AppleOAuthServiceProvider::langPath() . '/' . $locale . '.json' ), true, 512, JSON_THROW_ON_ERROR );
+
+    app()->setLocale( $locale );
+
+    expect( __( APPLE_OAUTH_READ_ONLY_MESSAGE ) )
+        ->toBe( $catalogue[ APPLE_OAUTH_READ_ONLY_MESSAGE ] )
+        ->not->toBe( APPLE_OAUTH_READ_ONLY_MESSAGE )
+        ->and( __( 'Apple token refresh failed: :error', [ 'error' => 'invalid_grant' ] ) )
+        ->toContain( 'invalid_grant' )
+        ->not->toContain( ':error' );
+} )->with( [ 'ar', 'de', 'es', 'fr', 'it', 'ja', 'pt_BR', 'zh_CN' ] );

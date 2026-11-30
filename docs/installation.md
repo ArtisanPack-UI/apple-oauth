@@ -48,7 +48,7 @@ Publishes `config/apple-oauth.php`. Override the credential driver, endpoints, c
 
 ## Translations (optional)
 
-Every message the package shows (mostly exception and error messages) goes through Laravel's `__()` helper, and the package ships its strings in `lang/en.json`. To change a string, add it to your app's `lang/{locale}.json`, or publish the package catalogues and edit them:
+Every message the package shows (mostly exception and error messages) goes through Laravel's `__()` helper, and the package ships its strings in `lang/en.json` plus translations in Spanish (`es`), French (`fr`), German (`de`), Brazilian Portuguese (`pt_BR`), Japanese (`ja`), Simplified Chinese (`zh_CN`), Italian (`it`), and Arabic (`ar`). To change a string, add it to your app's `lang/{locale}.json`, or publish the package catalogues and edit them:
 
 ```bash
 php artisan vendor:publish --tag=apple-oauth-lang

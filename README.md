@@ -58,7 +58,7 @@ Optionally publish the config file to override credential storage, endpoints, or
 php artisan vendor:publish --tag=apple-oauth-config
 ```
 
-User-facing messages are translatable. Publish the JSON catalogues to `lang/vendor/apple-oauth/` to override them:
+User-facing messages are translatable, and the package ships Spanish, French, German, Brazilian Portuguese, Japanese, Simplified Chinese, Italian, and Arabic translations. Publish the JSON catalogues to `lang/vendor/apple-oauth/` to override them:
 
 ```bash
 php artisan vendor:publish --tag=apple-oauth-lang
