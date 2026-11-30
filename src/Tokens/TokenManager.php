@@ -48,8 +48,8 @@ use Illuminate\Support\Carbon;
  * Apple through the stateless {@see AppleClient}, or through the OAuth
  * broker when `apple-oauth.mode` is `broker`.
  *
- * Refreshes of one connection are serialized with a cache lock (when the
- * cache store supports locks), so two requests racing on an expired token
+ * Refreshes of one connection are serialized with a cache lock (when a
+ * cache repository is passed in and its store supports locks), so two requests racing on an expired token
  * make one refresh between them. A broker that rotates refresh tokens
  * would otherwise refuse the losing request's (now superseded) token.
  *
@@ -183,11 +183,12 @@ class TokenManager
      */
     public function refresh( AppleConnection $connection ): string
     {
-        $seenAccessToken = (string) $connection->access_token;
-        $lock            = $this->refreshLock( $connection );
+        $seenAccessToken  = (string) $connection->access_token;
+        $seenRefreshToken = (string) $connection->refresh_token;
+        $lock             = $this->refreshLock( $connection );
 
         if ( null === $lock ) {
-            return $this->refreshNow( $connection, $seenAccessToken );
+            return $this->refreshNow( $connection, $seenAccessToken, $seenRefreshToken );
         }
 
         try {
@@ -202,7 +203,7 @@ class TokenManager
         }
 
         try {
-            return $this->refreshNow( $connection, $seenAccessToken );
+            return $this->refreshNow( $connection, $seenAccessToken, $seenRefreshToken );
         } finally {
             $lock->release();
         }
@@ -213,14 +214,15 @@ class TokenManager
      *
      * @since 1.3.0
      *
-     * @param  string  $seenAccessToken  The access token the caller saw before waiting for the lock.
+     * @param  string  $seenAccessToken   The access token the caller saw before waiting for the lock.
+     * @param  string  $seenRefreshToken  The refresh token the caller saw before waiting for the lock.
      *
      * @throws LicenseExpiredException
      * @throws TokenRefreshException
      */
-    protected function refreshNow( AppleConnection $connection, string $seenAccessToken ): string
+    protected function refreshNow( AppleConnection $connection, string $seenAccessToken, string $seenRefreshToken ): string
     {
-        if ( null !== ( $accessToken = $this->refreshedElsewhere( $connection, $seenAccessToken ) ) ) {
+        if ( null !== ( $accessToken = $this->refreshedElsewhere( $connection, $seenAccessToken, $seenRefreshToken ) ) ) {
             return $accessToken;
         }
 
@@ -243,7 +245,7 @@ class TokenManager
             // may have rotated the token first and saved its tokens. If it
             // disconnected the connection instead, report the original error.
             try {
-                $accessToken = $this->refreshedElsewhere( $connection, $seenAccessToken );
+                $accessToken = $this->refreshedElsewhere( $connection, $seenAccessToken, $seenRefreshToken );
             } catch ( TokenRefreshException ) {
                 throw $e;
             }
@@ -291,13 +293,20 @@ class TokenManager
     /**
      * Get the access token another request saved for the connection since
      * the caller saw it, loading its tokens onto the model, or null when
-     * the stored connection hasn't changed.
+     * the stored tokens haven't changed.
+     *
+     * Either token changing counts: a broker that rotates refresh tokens
+     * may hand back the same access token with a new refresh token, and
+     * the caller's refresh token is then already superseded.
      *
      * @since 1.3.0
      *
+     * @param  string  $seenAccessToken   The access token the caller saw before waiting for the lock.
+     * @param  string  $seenRefreshToken  The refresh token the caller saw before waiting for the lock.
+     *
      * @throws TokenRefreshException When the stored connection was deleted or disconnected meanwhile.
      */
-    protected function refreshedElsewhere( AppleConnection $connection, string $seenAccessToken ): ?string
+    protected function refreshedElsewhere( AppleConnection $connection, string $seenAccessToken, string $seenRefreshToken ): ?string
     {
         if ( ! $connection->exists ) {
             return null;
@@ -309,7 +318,14 @@ class TokenManager
             throw new TokenRefreshException( __( 'Apple connection is disconnected.' ) );
         }
 
-        if ( empty( $current->access_token ) || (string) $current->access_token === $seenAccessToken || $current->isExpired() ) {
+        if ( empty( $current->access_token ) || $current->isExpired() ) {
+            return null;
+        }
+
+        $unchanged = (string) $current->access_token === $seenAccessToken
+            && (string) $current->refresh_token === $seenRefreshToken;
+
+        if ( $unchanged ) {
             return null;
         }
 

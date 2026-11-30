@@ -43,6 +43,15 @@ class BrokerClient
     public const LINK_TTL_SECONDS = 300;
 
     /**
+     * Timeout for a refresh request, in seconds. Shorter than
+     * {@see \ArtisanPackUI\AppleOAuth\Tokens\TokenManager::REFRESH_LOCK_SECONDS},
+     * so a refresh finishes before its lock can expire.
+     *
+     * @since 1.3.0
+     */
+    public const REFRESH_TIMEOUT_SECONDS = 20;
+
+    /**
      * @since 1.1.0
      *
      * @param  BrokerCredentials  $credentials  Broker URL, site ID and site secret.
@@ -179,6 +188,7 @@ class BrokerClient
      * Refresh an access token through the broker.
      *
      * @since 1.1.0
+     * @since 1.3.0 Times out after `REFRESH_TIMEOUT_SECONDS`.
      *
      * @param  string  $refreshToken  The refresh token to trade in; kept when a broker response doesn't carry one (the Workshop always returns one, rotated or the same).
      * @param  string  $tokenType     Token type to keep when the broker does not report one.
@@ -191,7 +201,7 @@ class BrokerClient
         $response = $this->post( '/oauth/refresh', [
             'refresh_token' => $refreshToken,
             'provider'      => self::PROVIDER,
-        ] );
+        ], self::REFRESH_TIMEOUT_SECONDS );
 
         [ $error, $renewUrl ] = $this->errorFrom( $response, 'refresh_failed' );
 
@@ -253,16 +263,23 @@ class BrokerClient
      * POST a form to a broker API endpoint, authenticated with the site secret.
      *
      * @since 1.1.0
+     * @since 1.3.0 Accepts a request timeout.
      *
      * @param  array<string, string>  $form
+     * @param  int|null               $timeout  Request timeout in seconds; null keeps the HTTP client's default.
      */
-    protected function post( string $path, array $form ): Response
+    protected function post( string $path, array $form, ?int $timeout = null ): Response
     {
-        return $this->http
+        $request = $this->http
             ->asForm()
             ->acceptJson()
-            ->withToken( $this->credentials->siteSecret )
-            ->post( $this->endpoint( $path ), $form );
+            ->withToken( $this->credentials->siteSecret );
+
+        if ( null !== $timeout ) {
+            $request = $request->timeout( $timeout );
+        }
+
+        return $request->post( $this->endpoint( $path ), $form );
     }
 
     /**

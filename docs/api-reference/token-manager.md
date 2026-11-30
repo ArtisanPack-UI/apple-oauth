@@ -14,10 +14,11 @@ public function __construct(
     protected HttpFactory $http,
     protected ClientSecretGenerator $clientSecret,
     protected ConfigurationRepository $credentials,
+    protected ?CacheRepository $cache = null,
 )
 ```
 
-Bound as a singleton by the service provider.
+Bound as a singleton by the service provider, which passes in the default cache repository. Since 1.3.0 the optional `$cache` holds the refresh locks. Without one, refreshes aren't serialized.
 
 ## Methods
 
@@ -63,7 +64,7 @@ Force a refresh regardless of expiry. Bypasses the `isExpired()` check and alway
 
 Same throw semantics as `getValidAccessToken()`. When Apple or the broker returns `error=invalid_grant`, the connection is `markDisconnected()`ed with reason `"Refresh token revoked or expired."` before the exception is thrown.
 
-Refreshes of one connection are serialized with a cache lock (`apple-oauth:refresh:{id}`, held up to 30 seconds) when the cache store supports locks. After taking the lock, and again if the refresh fails, the stored connection is re-read: if another request saved a newer, unexpired access token meanwhile, that token is loaded onto the model and returned instead. So a refresh that loses a race to a rotating broker (`refresh_superseded`, or `invalid_grant` after the winner saved) never disconnects a working connection.
+Refreshes of one connection are serialized with a cache lock (`apple-oauth:refresh:{id}`, held up to 30 seconds) when the optional `$cache` repository is passed in and its store supports locks. The refresh request itself times out after 20 seconds (`AppleClient::REFRESH_TIMEOUT_SECONDS`, `BrokerClient::REFRESH_TIMEOUT_SECONDS`), so it finishes before the lock can expire. After taking the lock, and again if the refresh fails, the stored connection is re-read: if another request saved new tokens meanwhile (a different access token or refresh token) and the access token is unexpired, those tokens are loaded onto the model and the access token is returned instead. So a refresh that loses a race to a rotating broker (`refresh_superseded`, or `invalid_grant` after the winner saved) never disconnects a working connection.
 
 ## Failure-mode summary
 

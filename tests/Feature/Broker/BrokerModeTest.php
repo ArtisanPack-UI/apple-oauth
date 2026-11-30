@@ -2,6 +2,7 @@
 
 declare( strict_types=1 );
 
+use ArtisanPackUI\AppleOAuth\Broker\BrokerClient;
 use ArtisanPackUI\AppleOAuth\Exceptions\LicenseExpiredException;
 use ArtisanPackUI\AppleOAuth\Exceptions\OAuthException;
 use ArtisanPackUI\AppleOAuth\Exceptions\TokenRefreshException;
@@ -264,6 +265,55 @@ it( 'holds a per-connection lock while it refreshes', function (): void {
     expect( app( TokenManager::class )->refresh( $connection ) )->toBe( 'fresh' );
     expect( $heldDuringRefresh )->toBeTrue();
     expect( cache()->lock( $lockKey, 30 )->get() )->toBeTrue();
+} );
+
+it( 'skips the refresh when another request rotated only the refresh token', function (): void {
+    Http::fake();
+
+    $stale = expiredAppleConnection();
+    AppleConnection::whereKey( $stale->getKey() )->first()->forceFill( [
+        'refresh_token' => 'rotated-refresh',
+        'expires_at'    => Carbon::now()->addHour(),
+    ] )->save();
+
+    expect( app( TokenManager::class )->refresh( $stale ) )->toBe( 'stale' );
+    expect( $stale->refresh_token )->toBe( 'rotated-refresh' );
+
+    Http::assertNothingSent();
+} );
+
+it( 'keeps the winner\'s rotated refresh token when it lost the race with the same access token', function (): void {
+    $connection = expiredAppleConnection();
+
+    Http::fake( function () use ( $connection ) {
+        // The winner's broker answer kept the access token but rotated the
+        // refresh token, superseding this request's.
+        AppleConnection::whereKey( $connection->getKey() )->first()->forceFill( [
+            'refresh_token' => 'winner-refresh',
+            'expires_at'    => Carbon::now()->addHour(),
+        ] )->save();
+
+        return Http::response( [ 'error' => 'invalid_grant' ], 400 );
+    } );
+
+    expect( app( TokenManager::class )->refresh( $connection ) )->toBe( 'stale' );
+    expect( $connection->refresh_token )->toBe( 'winner-refresh' );
+    expect( $connection->fresh()->isConnected() )->toBeTrue();
+} );
+
+it( 'times out a broker refresh before the refresh lock expires', function (): void {
+    $timeout = null;
+
+    Http::fake( function ( $request, array $options ) use ( &$timeout ) {
+        $timeout = $options['timeout'] ?? null;
+
+        return Http::response( appleBrokerPayload( [ 'access_token' => 'fresh' ] ) );
+    } );
+
+    app( TokenManager::class )->refresh( expiredAppleConnection() );
+
+    expect( $timeout )->toBe( BrokerClient::REFRESH_TIMEOUT_SECONDS );
+    expect( BrokerClient::REFRESH_TIMEOUT_SECONDS )->toBeLessThan( TokenManager::REFRESH_LOCK_SECONDS );
 } );
 
 it( 'raises a refresh exception when the broker is not configured', function (): void {
