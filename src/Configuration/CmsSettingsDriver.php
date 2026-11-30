@@ -61,9 +61,10 @@ class CmsSettingsDriver implements ConfigurationRepository
         foreach ( [ 'apGetSetting', 'apUpdateSetting' ] as $helper ) {
             if ( ! function_exists( $helper ) ) {
                 throw new RuntimeException(
-                    'artisanpack-ui/apple-oauth: the "cms" credential driver requires '
-                    . 'artisanpack-ui/cms-framework to be installed (missing helper: ' . $helper . '()). '
-                    . 'Install the framework or switch APPLE_OAUTH_DRIVER to "config" or "database".',
+                    __(
+                        'artisanpack-ui/apple-oauth: the "cms" credential driver requires artisanpack-ui/cms-framework to be installed (missing helper: :helper()). Install the framework or switch APPLE_OAUTH_DRIVER to "config" or "database".',
+                        [ 'helper' => $helper ],
+                    ),
                 );
             }
         }

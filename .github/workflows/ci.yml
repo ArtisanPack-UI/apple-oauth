@@ -45,6 +45,13 @@ jobs:
       - name: Run PHPCS
         run: ./vendor/bin/phpcs
 
+      # Fails when lang/en.json is missing a key used in src/ (or keeps a
+      # stale one), or when a lang/{locale}.json is missing a key from en.json.
+      - name: Check translation catalogues
+        env:
+          XDEBUG_MODE: off
+        run: vendor/bin/pest --no-coverage tests/Unit/TranslationCataloguesTest.php
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15

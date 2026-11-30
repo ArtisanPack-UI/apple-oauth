@@ -46,6 +46,16 @@ php artisan vendor:publish --tag=apple-oauth-config
 
 Publishes `config/apple-oauth.php`. Override the credential driver, endpoints, client-secret JWT lifetime, or the user model here. Full reference: [Configuration](Installation/Configuration).
 
+## Translations (optional)
+
+Every message the package shows (mostly exception and error messages) goes through Laravel's `__()` helper, and the package ships its strings in `lang/en.json`. To change a string, add it to your app's `lang/{locale}.json`, or publish the package catalogues and edit them:
+
+```bash
+php artisan vendor:publish --tag=apple-oauth-lang
+```
+
+Publishes the catalogues to `lang/vendor/apple-oauth/`, where they override the package's own. Strings in your app's `lang/{locale}.json` take priority over both.
+
 ## Apple Developer setup
 
 Before a user can connect, you need four values from Apple Developer: a **Services ID** (the OAuth `client_id`), a **Team ID**, a **Key ID**, and a `.p8` **private key** file.
