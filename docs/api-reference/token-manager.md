@@ -60,9 +60,11 @@ Throws [`TokenRefreshException`](API-Reference/Exceptions#tokenrefreshexception)
 public function refresh( AppleConnection $connection ): string
 ```
 
-Force a refresh regardless of expiry. Bypasses the `isExpired()` check and always POSTs to Apple's `/auth/token`, or to the broker's `/api/v1/oauth/refresh` in broker mode.
+Force a refresh regardless of expiry. Bypasses the `isExpired()` check and POSTs to Apple's `/auth/token`, or to the broker's `/api/v1/oauth/refresh` in broker mode. The one exception: if another request already saved new tokens for the connection (see below), those are used and no request is sent.
 
-Same throw semantics as `getValidAccessToken()`. When Apple or the broker returns `error=invalid_grant`, the connection is `markDisconnected()`ed with reason `"Refresh token revoked or expired."` before the exception is thrown.
+Same throw semantics as `getValidAccessToken()`. When Apple or the broker returns `error=invalid_grant`, the connection is marked disconnected with reason `"Refresh token revoked or expired."` before the exception is thrown, unless another request saved new tokens meanwhile. Then the winner's access token is returned, or, if its tokens are saved after the re-read, the connection is left connected and the exception is still thrown. The disconnect only applies while the stored tokens are unchanged, checked in the same `UPDATE`.
+
+A request that times out or can't connect throws `TokenRefreshException` with `getError()` `connection_failed` (`TokenManager::REFRESH_CONNECTION_FAILED`) and leaves the connection connected, unless another request saved new tokens meanwhile, which are then returned.
 
 Refreshes of one connection are serialized with a cache lock (`apple-oauth:refresh:{id}`, held up to 30 seconds) when the optional `$cache` repository is passed in and its store supports locks. The refresh request itself times out after 20 seconds (`AppleClient::REFRESH_TIMEOUT_SECONDS`, `BrokerClient::REFRESH_TIMEOUT_SECONDS`), so it finishes before the lock can expire. After taking the lock, and again if the refresh fails, the stored connection is re-read: if another request saved new tokens meanwhile (a different access token or refresh token) and the access token is unexpired, those tokens are loaded onto the model and the access token is returned instead. So a refresh that loses a race to a rotating broker (`refresh_superseded`, or `invalid_grant` after the winner saved) never disconnects a working connection.
 

@@ -3,14 +3,18 @@
 declare( strict_types=1 );
 
 use ArtisanPackUI\AppleOAuth\Broker\BrokerClient;
+use ArtisanPackUI\AppleOAuth\Contracts\ConfigurationRepository;
 use ArtisanPackUI\AppleOAuth\Exceptions\LicenseExpiredException;
 use ArtisanPackUI\AppleOAuth\Exceptions\OAuthException;
 use ArtisanPackUI\AppleOAuth\Exceptions\TokenRefreshException;
 use ArtisanPackUI\AppleOAuth\Facades\AppleOAuth;
 use ArtisanPackUI\AppleOAuth\Models\AppleConnection;
+use ArtisanPackUI\AppleOAuth\OAuth\ClientSecretGenerator;
 use ArtisanPackUI\AppleOAuth\OAuth\OAuthManager;
 use ArtisanPackUI\AppleOAuth\Tokens\TokenManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 
@@ -190,7 +194,81 @@ it( 'disconnects on a revoked grant reported by the broker', function (): void {
     $connection = expiredAppleConnection();
 
     expect( fn () => app( TokenManager::class )->refresh( $connection ) )->toThrow( TokenRefreshException::class );
+    expect( $connection->isConnected() )->toBeFalse();
+    expect( $connection->isDirty() )->toBeFalse();
     expect( $connection->fresh()->isConnected() )->toBeFalse();
+    expect( $connection->fresh()->disconnect_reason )->toBe( 'Refresh token revoked or expired.' );
+} );
+
+it( 'does not disconnect when another request saves new tokens between the re-read and the disconnect', function (): void {
+    Http::fake( [ 'workshop.test/*' => Http::response( [ 'error' => 'invalid_grant' ], 400 ) ] );
+
+    $connection = expiredAppleConnection();
+
+    // No cache, so no lock: the winner saves right after this request's
+    // post-failure re-read.
+    $manager = new class( app( 'config' ), app( HttpFactory::class ), app( ClientSecretGenerator::class ), app( ConfigurationRepository::class ) ) extends TokenManager {
+        private int $reads = 0;
+
+        protected function storedConnection( AppleConnection $connection ): ?AppleConnection
+        {
+            $current = parent::storedConnection( $connection );
+
+            // The first read is the pre-refresh check; the second follows the failure.
+            if ( 2 !== ++$this->reads ) {
+                return $current;
+            }
+
+            AppleConnection::whereKey( $connection->getKey() )->first()->forceFill( [
+                'access_token'  => 'winner-access',
+                'refresh_token' => 'winner-refresh',
+                'expires_at'    => Carbon::now()->addHour(),
+            ] )->save();
+
+            return $current;
+        }
+    };
+
+    expect( fn () => $manager->refresh( $connection ) )->toThrow( TokenRefreshException::class );
+
+    $stored = $connection->fresh();
+
+    expect( $stored->isConnected() )->toBeTrue();
+    expect( $stored->access_token )->toBe( 'winner-access' );
+    expect( $connection->isConnected() )->toBeTrue();
+} );
+
+it( 'keeps the connection when the refresh request cannot connect', function (): void {
+    Http::fake( fn () => throw new ConnectionException( 'Connection timed out' ) );
+
+    $connection = expiredAppleConnection();
+
+    try {
+        app( TokenManager::class )->refresh( $connection );
+        $this->fail( 'Expected a TokenRefreshException.' );
+    } catch ( TokenRefreshException $e ) {
+        expect( $e->getError() )->toBe( TokenManager::REFRESH_CONNECTION_FAILED );
+        expect( $e->getPrevious() )->toBeInstanceOf( ConnectionException::class );
+    }
+
+    expect( $connection->fresh()->isConnected() )->toBeTrue();
+} );
+
+it( 'uses the tokens a concurrent request saved when its own refresh times out', function (): void {
+    $connection = expiredAppleConnection();
+
+    Http::fake( function () use ( $connection ): void {
+        AppleConnection::whereKey( $connection->getKey() )->first()->forceFill( [
+            'access_token'  => 'winner-access',
+            'refresh_token' => 'winner-refresh',
+            'expires_at'    => Carbon::now()->addHour(),
+        ] )->save();
+
+        throw new ConnectionException( 'Connection timed out' );
+    } );
+
+    expect( app( TokenManager::class )->refresh( $connection ) )->toBe( 'winner-access' );
+    expect( $connection->fresh()->isConnected() )->toBeTrue();
 } );
 
 it( 'keeps the connection on a transient broker failure', function (): void {

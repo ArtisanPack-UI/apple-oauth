@@ -27,6 +27,7 @@ use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Carbon;
 
@@ -78,6 +79,14 @@ class TokenManager
      * @since 1.3.0
      */
     public const REFRESH_LOCK_WAIT_SECONDS = 10;
+
+    /**
+     * The error reported when a refresh request never got an answer
+     * (a timeout or a connection failure). Not terminal.
+     *
+     * @since 1.3.0
+     */
+    public const REFRESH_CONNECTION_FAILED = 'connection_failed';
 
     /**
      * @since 1.0.0
@@ -236,29 +245,26 @@ class TokenManager
         $tokenType    = (string) ( $connection->token_type ?: 'Bearer' );
 
         try {
-            $tokens = BrokerClient::isEnabled( $this->config )
-                ? $this->brokerClient()->refresh( $refreshToken, $tokenType )
-                : AppleClient::make( $this->credentials, $this->http, $this->clientSecret, $this->config )
-                    ->refresh( $refreshToken, $tokenType );
+            $tokens = $this->requestRefresh( $refreshToken, $tokenType );
         } catch ( TokenRefreshException $e ) {
             // Another request (another server, or one without the lock)
             // may have rotated the token first and saved its tokens. If it
             // disconnected the connection instead, report the original error.
             try {
-                $accessToken = $this->refreshedElsewhere( $connection, $seenAccessToken, $seenRefreshToken );
+                $current = $this->storedConnection( $connection );
             } catch ( TokenRefreshException ) {
                 throw $e;
             }
 
-            if ( null !== $accessToken ) {
+            if ( null !== ( $accessToken = $this->useRefreshedTokens( $connection, $current, $seenAccessToken, $seenRefreshToken ) ) ) {
                 return $accessToken;
             }
 
             // Only a revoked grant disconnects. A lapsed broker license
-            // (LicenseExpiredException) or a superseded refresh token
-            // leaves the connection intact.
+            // (LicenseExpiredException), a superseded refresh token or a
+            // connection failure leaves the connection intact.
             if ( 'invalid_grant' === $e->getError() ) {
-                $connection->markDisconnected( __( 'Refresh token revoked or expired.' ) );
+                $this->disconnectIfUnchanged( $connection, $current, __( 'Refresh token revoked or expired.' ) );
             }
 
             throw $e;
@@ -308,6 +314,52 @@ class TokenManager
      */
     protected function refreshedElsewhere( AppleConnection $connection, string $seenAccessToken, string $seenRefreshToken ): ?string
     {
+        return $this->useRefreshedTokens(
+            $connection,
+            $this->storedConnection( $connection ),
+            $seenAccessToken,
+            $seenRefreshToken,
+        );
+    }
+
+    /**
+     * Ask Apple, or the broker in broker mode, for new tokens.
+     *
+     * A request that never got an answer (a timeout or a connection
+     * failure) is reported as a non-terminal `connection_failed` error, so
+     * the caller can still pick up tokens another request saved meanwhile.
+     *
+     * @since 1.3.0
+     *
+     * @throws LicenseExpiredException
+     * @throws TokenRefreshException
+     */
+    protected function requestRefresh( string $refreshToken, string $tokenType ): TokenResponse
+    {
+        try {
+            return BrokerClient::isEnabled( $this->config )
+                ? $this->brokerClient()->refresh( $refreshToken, $tokenType )
+                : AppleClient::make( $this->credentials, $this->http, $this->clientSecret, $this->config )
+                    ->refresh( $refreshToken, $tokenType );
+        } catch ( ConnectionException $e ) {
+            throw new TokenRefreshException(
+                __( 'Apple token refresh failed: :error', [ 'error' => self::REFRESH_CONNECTION_FAILED ] ),
+                self::REFRESH_CONNECTION_FAILED,
+                null,
+                $e,
+            );
+        }
+    }
+
+    /**
+     * Re-read the stored connection, or null when the model was never saved.
+     *
+     * @since 1.3.0
+     *
+     * @throws TokenRefreshException When the stored connection was deleted or disconnected meanwhile.
+     */
+    protected function storedConnection( AppleConnection $connection ): ?AppleConnection
+    {
         if ( ! $connection->exists ) {
             return null;
         }
@@ -318,7 +370,23 @@ class TokenManager
             throw new TokenRefreshException( __( 'Apple connection is disconnected.' ) );
         }
 
-        if ( empty( $current->access_token ) || $current->isExpired() ) {
+        return $current;
+    }
+
+    /**
+     * Load the stored tokens onto the model and return the access token
+     * when they changed since the caller saw them and the access token is
+     * still valid, or null otherwise.
+     *
+     * @since 1.3.0
+     *
+     * @param  AppleConnection|null  $current           The stored connection, as re-read by {@see storedConnection()}.
+     * @param  string                $seenAccessToken   The access token the caller saw before waiting for the lock.
+     * @param  string                $seenRefreshToken  The refresh token the caller saw before waiting for the lock.
+     */
+    protected function useRefreshedTokens( AppleConnection $connection, ?AppleConnection $current, string $seenAccessToken, string $seenRefreshToken ): ?string
+    {
+        if ( null === $current || empty( $current->access_token ) || $current->isExpired() ) {
             return null;
         }
 
@@ -332,6 +400,49 @@ class TokenManager
         $connection->setRawAttributes( $current->getAttributes(), true );
 
         return (string) $connection->access_token;
+    }
+
+    /**
+     * Mark the connection disconnected, unless another request saved new
+     * tokens since `$current` was read.
+     *
+     * The check and the write are one `UPDATE`, so a request that saves
+     * rotated tokens in between can't be overwritten with a disconnect.
+     * The tokens are encrypted with a fresh IV on every save, so comparing
+     * the stored ciphertext detects any save, even of identical tokens.
+     *
+     * @since 1.3.0
+     *
+     * @param  AppleConnection|null  $current  The stored connection, as re-read by {@see storedConnection()}.
+     */
+    protected function disconnectIfUnchanged( AppleConnection $connection, ?AppleConnection $current, string $reason ): void
+    {
+        if ( null === $current ) {
+            $connection->markDisconnected( $reason );
+
+            return;
+        }
+
+        $query = $connection->newQuery()->whereKey( $connection->getKey() );
+
+        foreach ( [ 'access_token', 'refresh_token' ] as $column ) {
+            $stored = $current->getRawOriginal( $column );
+
+            null === $stored ? $query->whereNull( $column ) : $query->where( $column, $stored );
+        }
+
+        $updated = $query->update( [
+            'status'            => AppleConnection::STATUS_DISCONNECTED,
+            'disconnect_reason' => $reason,
+        ] );
+
+        if ( $updated > 0 ) {
+            $connection->forceFill( [
+                'status'            => AppleConnection::STATUS_DISCONNECTED,
+                'disconnect_reason' => $reason,
+            ] );
+            $connection->syncOriginalAttributes( [ 'status', 'disconnect_reason' ] );
+        }
     }
 
     /**

@@ -7,7 +7,8 @@
 
 ### Fixed
 - `TokenManager::refresh()` serializes refreshes of one connection with a cache lock and re-reads the connection after taking it, so two requests racing on an expired token make one refresh ([#28](https://github.com/ArtisanPack-UI/apple-oauth/issues/28)). When a refresh still fails because another request rotated the token first (the broker's non-terminal `409 refresh_superseded`, or `invalid_grant` after the winner saved), the winner's saved tokens are used and the connection is never disconnected. A change to either the stored access token or the stored refresh token counts as the winner's save. A request that waits more than 10 seconds for the lock throws `TokenRefreshException` with `refresh_in_progress`.
-- Apple and broker refresh requests time out after 20 seconds (`AppleClient::REFRESH_TIMEOUT_SECONDS`, `BrokerClient::REFRESH_TIMEOUT_SECONDS`), shorter than the 30-second refresh lock, so a slow refresh can't outlive its lock.
+- Apple and broker refresh requests time out after 20 seconds (`AppleClient::REFRESH_TIMEOUT_SECONDS`, `BrokerClient::REFRESH_TIMEOUT_SECONDS`), shorter than the 30-second refresh lock, so a slow refresh can't outlive its lock. A refresh that times out or can't connect throws `TokenRefreshException` with `connection_failed` instead of `ConnectionException`, uses tokens another request saved meanwhile, and never disconnects.
+- A revoked grant (`invalid_grant`) only disconnects the connection while its stored tokens are unchanged, checked in the same `UPDATE`. Without a refresh lock, a request that saved rotated tokens in between can no longer be overwritten with a disconnect.
 - The `BrokerClient::refresh()` docblock and API reference no longer claim the broker sends no refresh token back.
 
 ## [1.2.0] - 2026-10-03
