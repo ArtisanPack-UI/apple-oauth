@@ -40,6 +40,15 @@ class AppleClient
     public const APPLE_ISSUER               = 'https://appleid.apple.com';
 
     /**
+     * Timeout for a refresh request, in seconds. Shorter than
+     * {@see \ArtisanPackUI\AppleOAuth\Tokens\TokenManager::REFRESH_LOCK_SECONDS},
+     * so a refresh finishes before its lock can expire.
+     *
+     * @since 1.3.0
+     */
+    public const REFRESH_TIMEOUT_SECONDS = 20;
+
+    /**
      * @since 1.1.0
      *
      * @param  AppleCredentials       $credentials        App credentials to authenticate with.
@@ -251,6 +260,7 @@ class AppleClient
      * one, and is null otherwise.
      *
      * @since 1.1.0
+     * @since 1.3.0 Times out after `REFRESH_TIMEOUT_SECONDS`.
      *
      * @param  string  $refreshToken  The refresh token from the original exchange.
      * @param  string  $tokenType     Token type to keep when Apple does not report one.
@@ -266,7 +276,7 @@ class AppleClient
         $clientSecret = $this->clientSecret();
         $this->assertSecureTokenEndpoint();
 
-        $response = $this->http->asForm()->post( $this->tokenEndpoint, [
+        $response = $this->http->asForm()->timeout( self::REFRESH_TIMEOUT_SECONDS )->post( $this->tokenEndpoint, [
             'client_id'     => $this->credentials->clientId,
             'client_secret' => $clientSecret,
             'refresh_token' => $refreshToken,
