@@ -1,6 +1,8 @@
 # ArtisanPack UI — Apple OAuth
 
-Shared Sign in with Apple OAuth2 broker for ArtisanPack UI's Apple service integrations. Downstream packages (starting with calendar sync for [`artisanpack-ui/bookings`](https://github.com/ArtisanPack-UI/bookings)) sit on top of this package rather than re-implementing the OAuth handshake, client-secret signing, and token refresh themselves.
+Sign in with Apple for Laravel. The package links a user's Apple ID to their account in your app and stores Apple's verified identity for them: a stable Apple user ID and their email (or private relay address). On the first authorization Apple also sends the name the user chose to share. It isn't a verified claim and the package doesn't store it, so your app saves it.
+
+Sign in with Apple is an identity provider. Its only scopes are `name` and `email`, and its access token can't call iCloud services. See [What this package can't do](#what-this-package-cant-do).
 
 - [What this package does](#what-this-package-does)
 - [Installation](#installation)
@@ -10,25 +12,25 @@ Shared Sign in with Apple OAuth2 broker for ArtisanPack UI's Apple service integ
 - [Handling the callback](#handling-the-callback)
 - [Broker mode](#broker-mode)
 - [Stateless client (for brokers)](#stateless-client-for-brokers)
-- [Registering scopes from a service package](#registering-scopes-from-a-service-package)
-- [Making API calls](#making-api-calls)
+- [Registering future scopes](#registering-future-scopes)
+- [Using the access token](#using-the-access-token)
+- [What this package can't do](#what-this-package-cant-do)
 - [Client-secret JWT](#client-secret-jwt)
 - [Configuration reference](#configuration-reference)
 - [Contributing](#contributing)
 
 ## What this package does
 
-`artisanpack-ui/apple-oauth` is the shared plumbing that every ArtisanPack UI Sign in with Apple integration builds on. It owns:
+`artisanpack-ui/apple-oauth` owns:
 
 - The **OAuth2 authorization-code flow** — building the consent URL, verifying the returned `state` / `nonce` / `id_token` claims, exchanging the authorization code for tokens, and capturing the one-shot `user` payload Apple only releases on first authorization.
 - **ES256 `client_secret` JWT signing.** Apple requires the OAuth `client_secret` to be a short-lived JWT signed with the developer's P-256 `.p8` key. The package mints, caches, and rotates one on demand.
 - **Encrypted token storage** on a per-user `apple_connections` model, with transparent refresh against `/auth/token` and automatic disconnection on `invalid_grant`.
-- A **scope registry** so any installed service package can contribute scopes to the single consent screen.
 - **Broker mode** (since 1.1.0): connect, callback, and refresh can run through an ArtisanPack UI OAuth broker, so a site holds no Apple client secret or `.p8` key.
 - **Stateless relay primitives** (since 1.1.0): an `AppleClient` that runs the Apple leg from runtime credentials without touching the session or database, for building brokers.
 - **Credential storage drivers** (config, database, or CMS Settings) so credentials can live wherever a project already keeps its secrets.
 
-Service packages retrieve a currently-valid access token through the `TokenProvider` seam and never touch the OAuth internals.
+Full documentation lives in [`docs/`](docs/home.md).
 
 ## Installation
 
@@ -324,11 +326,11 @@ return response()->json( $tokens->toArray() ); // the broker's wire shape
 
 Full guide: [docs/stateless-client.md](docs/stateless-client.md).
 
-## Registering scopes from a service package
+## Registering future scopes
 
-Sign in with Apple exposes only two scopes today — `name` and `email` — and the package always requests both, because Apple gates the one-shot `user` payload on requesting them. **Apple rejects any authorization request that includes a scope it does not recognize**, so today the filter hook is intentionally not something you should use to add extra scopes; it exists as a forward-compatible seam for the day Apple issues additional scopes (or for a downstream broker that swaps the authorization endpoint entirely).
+Sign in with Apple exposes only two scopes today — `name` and `email` — and the package always requests both, because Apple gates the one-shot `user` payload on requesting them. **Apple rejects any authorization request that includes a scope it does not recognize**, so today the filter hook is intentionally not something you should use to add extra scopes; it exists as a forward-compatible seam for the day Apple issues additional scopes (or for an OAuth broker that swaps the authorization endpoint entirely).
 
-For that future case, dependent packages contribute scopes via the `ap.apple-oauth.scopes` filter hook from [`artisanpack-ui/hooks`](https://github.com/ArtisanPack-UI/hooks):
+For that future case, scopes are contributed via the `ap.apple-oauth.scopes` filter hook from [`artisanpack-ui/hooks`](https://github.com/ArtisanPack-UI/hooks):
 
 ```php
 use ArtisanPackUI\Hooks\Facades\Filter;
@@ -343,43 +345,44 @@ Filter::add( 'ap.apple-oauth.scopes', function ( array $scopes ): array {
 
 Applications that need to add a scope imperatively can call `AppleOAuth::scopes()->register( $scope )` at runtime — subject to the same "must be an Apple-recognized scope" constraint.
 
-## Making API calls
+## Using the access token
 
-Downstream service packages authorize their Apple API calls through the `AppleOAuthManager` — a thin wrapper that resolves the connection's current access token (refreshing transparently when the stored token has expired) and hands back a Laravel `PendingRequest` pre-authorized with it:
+Sign in with Apple tokens are only useful against Apple's own `/auth/*` endpoints. The main one is revocation, which takes the token in the form body. Revoke the refresh token to end the whole grant. This works in direct mode only: a broker-mode site holds no Apple client ID or signing key, so the user removes your app from their Apple ID settings instead.
 
 ```php
+use ArtisanPackUI\AppleOAuth\Contracts\ConfigurationRepository;
 use ArtisanPackUI\AppleOAuth\Facades\AppleOAuth;
+use Illuminate\Support\Facades\Http;
 
-$connection = $user->appleConnection; // however you load it
+$credentials = app( ConfigurationRepository::class );
 
-$response = AppleOAuth::manager()
-    ->request( $connection )
-    ->acceptJson()
-    ->get( 'https://caldav.icloud.com/...' );
+Http::asForm()->post( 'https://appleid.apple.com/auth/revoke', [
+    'client_id'       => $credentials->getClientId(),
+    'client_secret'   => $credentials->getClientSecret() ?: AppleOAuth::clientSecret()->generate(),
+    'token'           => $connection->refresh_token,
+    'token_type_hint' => 'refresh_token',
+] )->throw();
+
+$connection->markDisconnected( 'Revoked at Apple.' );
 ```
 
-For code that only needs the raw token string (e.g. to hand to a third-party SDK owning its own HTTP client):
+`throw()` raises a `RequestException` when Apple rejects the request, so the connection is only marked disconnected after Apple accepts it. Catch it to retry later.
 
-```php
-$token = AppleOAuth::manager()->tokens()->accessTokenFor( $connection );
-```
-
-`accessTokenFor()` is the stable seam. Downstream packages should type-hint the `TokenProvider` contract rather than the concrete manager so tests can rebind it to a fake:
+When you need the current access token, `AppleOAuth::manager()->tokens()->accessTokenFor( $connection )` refreshes it first if it has expired. Type-hint the `TokenProvider` contract in your own classes so tests can rebind it to a fake:
 
 ```php
 use ArtisanPackUI\AppleOAuth\Contracts\TokenProvider;
-use ArtisanPackUI\AppleOAuth\Models\AppleConnection;
 
 public function __construct( protected TokenProvider $apple ) {}
-
-public function fetch( AppleConnection $connection ): array
-{
-    $token = $this->apple->accessTokenFor( $connection );
-    // ...
-}
 ```
 
-When Apple rejects a refresh with `invalid_grant`, the connection is marked disconnected with a stored reason and a `TokenRefreshException` is thrown. Connections in the `disconnected` state throw immediately from `accessTokenFor()` without hitting Apple.
+A forced refresh also tells you whether the user still has your app linked to their Apple ID. When Apple rejects a refresh with `invalid_grant`, the connection is marked disconnected with a stored reason and a `TokenRefreshException` is thrown. Connections in the `disconnected` state throw immediately from `accessTokenFor()` without calling Apple. See [docs/usage.md](docs/usage.md).
+
+## What this package can't do
+
+- **It can't reach iCloud Calendar, Contacts or Mail.** Apple has no OAuth API for them. iCloud CalDAV, CardDAV and IMAP/SMTP only accept the user's Apple ID with an app-specific password over Basic auth, and they reject a Sign in with Apple bearer token with `401`. Calendar sync is planned for a separate `artisanpack-ui/apple` package (a credential vault plus CalDAV principal discovery), specced in [ArtisanPack-UI/bookings#44](https://github.com/ArtisanPack-UI/bookings/issues/44).
+- **It doesn't ship routes or UI.** You own the connect and callback routes.
+- **It doesn't revoke the grant on disconnect.** `markDisconnected()` only changes your database. Use the revocation call above to end the grant with Apple too.
 
 ## Client-secret JWT
 

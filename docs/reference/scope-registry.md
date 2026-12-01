@@ -1,10 +1,12 @@
 ---
 title: ScopeRegistry
+menu_order: 80
+redirect_from: api-reference/scope-registry
 ---
 
-# `ScopeRegistry`
+# ScopeRegistry
 
-`ArtisanPackUI\AppleOAuth\Scopes\ScopeRegistry` collects the union of OAuth scopes required by dependent packages. Prose walkthrough: [Scopes](Scopes). This page is the terse method reference.
+`ArtisanPackUI\AppleOAuth\Scopes\ScopeRegistry` collects the OAuth scopes the authorization requests: Apple's `name` and `email` baseline plus any registered through the filter hook or `register()`. Prose walkthrough: [Scopes](../scopes.md). This page is the terse method reference.
 
 ## Baseline
 
@@ -80,7 +82,7 @@ Filter::add( 'ap.apple-oauth.scopes', function ( array $scopes ): array {
 } );
 ```
 
-Callback order doesn't matter — the union is de-duplicated at the end. See [Scopes](Scopes) for why Apple's fixed `name` + `email` surface makes this hook a forward-compatible seam rather than a place to add arbitrary scopes today.
+Callback order doesn't matter — the union is de-duplicated at the end. See [Scopes](../scopes.md) for why Apple's fixed `name` + `email` surface makes this hook a forward-compatible seam rather than a place to add arbitrary scopes today.
 
 ## Container binding
 

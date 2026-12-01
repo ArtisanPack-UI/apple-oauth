@@ -15,6 +15,11 @@
 - Apple and broker refresh requests time out after 20 seconds (`AppleClient::REFRESH_TIMEOUT_SECONDS`, `BrokerClient::REFRESH_TIMEOUT_SECONDS`), shorter than the 30-second refresh lock, so a slow refresh can't outlive its lock. A refresh that times out or can't connect throws `TokenRefreshException` with `connection_failed` instead of `ConnectionException`, uses tokens another request saved meanwhile, and never disconnects.
 - A revoked grant (`invalid_grant`) only disconnects the connection while its stored tokens are unchanged, checked in the same `UPDATE`. Without a refresh lock, a request that saved rotated tokens in between can no longer be overwritten with a disconnect.
 - The `BrokerClient::refresh()` docblock and API reference no longer claim the broker sends no refresh token back.
+- The docs, README and the `AppleOAuthManager` and `TokenProvider` docblocks no longer present Sign in with Apple tokens as authorizing iCloud CalDAV or Mail calls ([#30](https://github.com/ArtisanPack-UI/apple-oauth/issues/30)). The package is described as Sign in with Apple identity and account linking, the `caldav.icloud.com` examples are replaced with Apple's `/auth/revoke` endpoint, and a "What this package can't do" section explains that iCloud Calendar and Mail need an app-specific password.
+
+### Documentation
+- `docs/` follows the [org documentation standard](https://github.com/ArtisanPack-UI/.github/blob/main/DOCS_STANDARD.md) ([#40](https://github.com/ArtisanPack-UI/apple-oauth/issues/40)). `api-reference/` is now `reference/` and the testing guide is `advanced/testing.md`, each with `redirect_from` for the old slugs. New Usage, Advanced and Troubleshooting pages; the home page follows the home template; contributor notes moved from `docs/contributing.md` into `CONTRIBUTING.md`. A docs-lint workflow checks `docs/` on every pull request.
+- The session-cookie guidance said `SESSION_SAME_SITE=lax` works for the direct-mode callback. Browsers drop `lax` cookies on Apple's cross-site `form_post`, so direct mode needs `SESSION_SAME_SITE=none` with `SESSION_SECURE_COOKIE=true`. Broker mode's `GET` callback works with `lax`. The FAQ also no longer claims Apple sends the `email` claim only on the first authorization; only the `user` object (the name) is one-shot.
 
 ## [1.2.0] - 2026-10-03
 
@@ -22,7 +27,7 @@
 - `BrokerClient::isTrustedRenewUrl()` (and `OAuthManager::isTrustedRenewUrl()`, which wraps it) now rejects license `renew_url` values that PHP's `parse_url()` and browsers parse differently ([#25](https://github.com/ArtisanPack-UI/apple-oauth/issues/25)). URLs containing backslashes, whitespace or control characters, URLs `parse_url()` can't parse, and URLs with userinfo are refused before the scheme and broker-host checks. Previously, for an HTTPS broker at `workshop.test`, a forged `https://evil.test\@workshop.test/renew` was trusted because PHP read its host as `workshop.test`, while a browser sends it to `evil.test`. Only affects broker mode.
 
 ### Documentation
-- The [`BrokerClient`](docs/api-reference/broker-client.md) and [`OAuthManager`](docs/api-reference/oauth-manager.md) API references and [Broker Mode](docs/broker-mode.md) list the full set of `renew_url` trust rules.
+- The [`BrokerClient`](docs/reference/broker-client.md) and [`OAuthManager`](docs/reference/oauth-manager.md) API references and [Broker Mode](docs/broker-mode.md) list the full set of `renew_url` trust rules.
 
 ## [1.1.0] - 2026-10-02
 
@@ -41,7 +46,7 @@
 - `TokenManager::store()` and `TokenManager::refresh()` now persist granted `scopes` when the response reports them (broker responses do; Apple's token endpoint does not).
 
 ### Documentation
-- New pages: [Broker Mode](docs/broker-mode.md), [Stateless Client](docs/stateless-client.md), and API references for [`AppleClient`](docs/api-reference/apple-client.md) and [`BrokerClient`](docs/api-reference/broker-client.md).
+- New pages: [Broker Mode](docs/broker-mode.md), [Stateless Client](docs/stateless-client.md), and API references for [`AppleClient`](docs/reference/apple-client.md) and [`BrokerClient`](docs/reference/broker-client.md).
 - Updated the configuration, environment-variable, OAuth, callback, token, exception, client-secret, connection-model, testing, and FAQ docs plus the README for broker mode, the stateless primitives, `getError()` / `LicenseExpiredException`, and the new `TokenResponse` / `AppleUserProfile` members.
 
 ## [1.0.0] - 2026-09-18

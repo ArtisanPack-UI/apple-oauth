@@ -1,10 +1,11 @@
 ---
 title: Getting Started
+menu_order: 10
 ---
 
 # Getting Started
 
-This page walks a first-time user from a fresh `composer require` to a connected Apple account making authorized API calls, linking out to deeper reference pages along the way.
+This page walks a first-time user from a fresh `composer require` to an Apple ID linked to a user in your app, linking out to deeper pages along the way.
 
 ## 1. Install
 
@@ -12,7 +13,7 @@ This page walks a first-time user from a fresh `composer require` to a connected
 composer require artisanpack-ui/apple-oauth
 ```
 
-The service provider (`ArtisanPackUI\AppleOAuth\AppleOAuthServiceProvider`) and the `AppleOAuth` facade auto-register. Full details: [Installation](Installation).
+The service provider (`ArtisanPackUI\AppleOAuth\AppleOAuthServiceProvider`) and the `AppleOAuth` facade auto-register. Full details: [Installation](installation.md).
 
 ## 2. Migrate
 
@@ -23,9 +24,9 @@ php artisan migrate
 Creates two tables:
 
 - `apple_connections` — the per-user connection row (encrypted access + refresh + id tokens, granted scopes, expiry, status).
-- `apple_configurations` — used by the [`database` driver](Drivers/Database) only.
+- `apple_configurations` — used by the [`database` driver](drivers/database.md) only.
 
-Full column reference: [Connection Model](Connection-Model).
+Full column reference: [Connection Model](connection-model.md).
 
 ## 3. Apple Developer prerequisites
 
@@ -38,11 +39,11 @@ Sign in with Apple needs an active Apple Developer Program membership plus four 
 | Key ID | 10-character identifier of the Sign in with Apple key you generate. |
 | `.p8` private key | The signing key file Apple lets you download once. |
 
-Full walkthrough: [Installation → Apple Developer Setup](Installation/Apple-Developer-Setup).
+Full walkthrough: [Installation → Apple Developer Setup](installation/apple-developer-setup.md).
 
 ## 4. Wire the env
 
-The default [`config` driver](Drivers/Config) reads credentials from environment variables:
+The default [`config` driver](drivers/config.md) reads credentials from environment variables:
 
 ```env
 APPLE_OAUTH_CLIENT_ID=com.acme.app.web
@@ -52,7 +53,7 @@ APPLE_OAUTH_PRIVATE_KEY=/Users/you/.config/artisanpack/AuthKey_XXXXXXXXXX.p8
 APPLE_OAUTH_REDIRECT_URI=https://acme.example.com/apple/callback
 ```
 
-Full env reference: [Environment Variables](Installation/Environment-Variables). If you'd rather store credentials in the database or a CMS Settings module, see [Credential Drivers](Drivers).
+Full env reference: [Environment Variables](installation/environment-variables.md). If you'd rather store credentials in the database or a CMS Settings module, see [Credential Drivers](drivers.md).
 
 ## 5. Mount a connect route
 
@@ -72,7 +73,7 @@ Route::get( '/apple/connect', function ( Request $request ) {
 } )->middleware( 'auth' )->name( 'apple.connect' );
 ```
 
-`authorizationUrl()` stashes the anti-forgery `state`, the id_token `nonce`, and the app-side user id in the session, then returns Apple's consent URL with `response_mode=form_post`. Details: [OAuth → Connect](Oauth/Connect).
+`authorizationUrl()` stashes the anti-forgery `state`, the id_token `nonce`, and the app-side user id in the session, then returns Apple's consent URL with `response_mode=form_post`. Details: [OAuth → Connect](oauth/connect.md).
 
 ## 6. Handle the callback
 
@@ -123,39 +124,32 @@ Route::post( '/apple/callback', function ( Request $request ) {
 } )->name( 'apple.callback' );
 ```
 
-`handleCallback()` verifies `state`, exchanges the code with Apple's token endpoint, validates the `id_token`'s `iss` / `aud` / `exp` / `nonce` / `sub` claims, and returns a [`TokenResponse`](API-Reference/OAuth-Manager#token-response). `AppleOAuth::tokens()->store( $response )` persists an encrypted [`AppleConnection`](Connection-Model) row. Details: [OAuth → Callback](Oauth/Callback).
+`handleCallback()` verifies `state`, exchanges the code with Apple's token endpoint, validates the `id_token`'s `iss` / `aud` / `exp` / `nonce` / `sub` claims, and returns a [`TokenResponse`](reference/oauth-manager.md#tokenresponse). `AppleOAuth::tokens()->store( $response )` persists an encrypted [`AppleConnection`](connection-model.md) row. Details: [OAuth → Callback](oauth/callback.md).
 
-> Apple only releases the display name in the one-shot `user` form field, and only on the initial authorization for a given Services ID. Persist it on the first callback — subsequent authorizations never re-emit it.
+> **Note:** Apple only releases the display name in the one-shot `user` form field, and only on the initial authorization for a given Services ID. Persist it on the first callback — subsequent authorizations never re-emit it.
 
-## 7. Make an authorized API call
+## 7. Use the verified identity
 
-Downstream code resolves a valid access token through the [`AppleOAuthManager`](API-Reference/Apple-OAuth-Manager) — it refreshes transparently and returns a Laravel `PendingRequest` pre-authorized with the token:
-
-```php
-use ArtisanPackUI\AppleOAuth\Facades\AppleOAuth;
-
-$connection = $user->appleConnection; // however you load it
-
-$response = AppleOAuth::manager()
-    ->request( $connection )
-    ->acceptJson()
-    ->get( 'https://caldav.icloud.com/...' );
-```
-
-For code that only needs the raw token string:
+The stored connection holds what Apple verified about the user:
 
 ```php
-$token = AppleOAuth::manager()->tokens()->accessTokenFor( $connection );
+use ArtisanPackUI\AppleOAuth\Models\AppleConnection;
+
+$connection = AppleConnection::firstWhere( 'user_id', $user->id );
+
+$connection->apple_user_id; // Apple's stable ID for this user
+$connection->email;         // Their email, or a private relay address
+$connection->isConnected(); // false once a refresh finds the grant revoked
 ```
 
-Details: [Tokens](Tokens), [API Reference → TokenProvider](API-Reference/Token-Provider).
+That's what Sign in with Apple provides: a verified identity. The access token can't call iCloud Calendar, Contacts or Mail. See [What this package can't do](home.md#what-this-package-cant-do).
 
 ## Next steps
 
-- Add scopes from your own service package: [Scopes](Scopes).
-- Understand what `getValidAccessToken()` does when the token is expired: [Tokens](Tokens).
-- Rotate your `.p8` key: [Client-Secret JWT](Client-Secret).
-- Testing patterns: [Testing](Testing).
+- Read the identity, check the link and disconnect: [Usage](usage.md).
+- Understand how refreshes and automatic disconnection work: [Tokens](tokens.md).
+- Rotate your `.p8` key: [Client-Secret JWT](client-secret.md).
+- Testing patterns: [Testing](advanced/testing.md).
 
 ---
-Continue to [Installation](Installation) →
+Continue to [Installation](installation.md) →

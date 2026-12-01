@@ -1,5 +1,6 @@
 ---
 title: Apple Developer Setup
+menu_order: 20
 ---
 
 # Apple Developer Setup
@@ -55,11 +56,11 @@ mv ~/Downloads/AuthKey_XXXXXXXXXX.p8 ~/.config/artisanpack/AuthKey_XXXXXXXXXX.p8
 chmod 600 ~/.config/artisanpack/AuthKey_XXXXXXXXXX.p8
 ```
 
-> The path above assumes a development machine where PHP runs as your user. In production, place the `.p8` at a path readable by the web-server user (e.g. `/etc/artisanpack/AuthKey_XXXXXXXXXX.p8` owned by `www-data` / `_www`, mode 600) — or use the [`database`](Drivers/Database) / [`cms`](Drivers/CMS) credential driver so the key material is stored encrypted in your app's data store instead.
+> The path above assumes a development machine where PHP runs as your user. In production, place the `.p8` at a path readable by the web-server user (e.g. `/etc/artisanpack/AuthKey_XXXXXXXXXX.p8` owned by `www-data` / `_www`, mode 600) — or use the [`database`](../drivers/database.md) / [`cms`](../drivers/cms.md) credential driver so the key material is stored encrypted in your app's data store instead.
 
 ## 5. Wire the four values into your app
 
-Point the package at the values you just collected. The default [`config` driver](Drivers/Config) reads them from environment variables:
+Point the package at the values you just collected. The default [`config` driver](../drivers/config.md) reads them from environment variables:
 
 ```env
 APPLE_OAUTH_CLIENT_ID=com.acme.app.web
@@ -87,10 +88,10 @@ Apple keys don't have a fixed expiry, but you should still rotate them periodica
 
 4. Revoke the old key in Apple Developer once you've confirmed the new one is minting valid JWTs.
 
-Details: [Client-Secret JWT](Client-Secret).
+Details: [Client-Secret JWT](../client-secret.md).
 
 ## Deeper topics
 
-- [Environment Variables](Installation/Environment-Variables) — every env var the package reads.
-- [Configuration](Installation/Configuration) — full `config/apple-oauth.php` reference.
-- [Client-Secret JWT](Client-Secret) — how the ES256 signer uses these credentials.
+- [Environment Variables](environment-variables.md) — every env var the package reads.
+- [Configuration](configuration.md) — full `config/apple-oauth.php` reference.
+- [Client-Secret JWT](../client-secret.md) — how the ES256 signer uses these credentials.

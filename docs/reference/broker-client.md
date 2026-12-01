@@ -1,12 +1,14 @@
 ---
 title: BrokerClient
+menu_order: 50
+redirect_from: api-reference/broker-client
 ---
 
-# `BrokerClient`
+# BrokerClient
 
 *Since 1.1.0.*
 
-`ArtisanPackUI\AppleOAuth\Broker\BrokerClient` runs the connect, exchange, and refresh steps through an OAuth broker. It implements the site-facing side of the broker contract: signed `/authorize` links, the one-time code exchange at `/token`, and refreshes at `/refresh`. Prose walkthrough: [Broker Mode](Broker-Mode).
+`ArtisanPackUI\AppleOAuth\Broker\BrokerClient` runs the connect, exchange, and refresh steps through an OAuth broker. It implements the site-facing side of the broker contract: signed `/authorize` links, the one-time code exchange at `/token`, and refreshes at `/refresh`. Prose walkthrough: [Broker Mode](../broker-mode.md).
 
 ## Constants
 
@@ -66,7 +68,7 @@ POSTs `refresh_token=…&provider=apple` to `{url}/api/v1/oauth/refresh`. The br
 
 | Broker result | Throws |
 |---|---|
-| HTTP 402, or `error=license_expired` | [`LicenseExpiredException`](API-Reference/Exceptions#licenseexpiredexception), with `getRenewUrl()` |
+| HTTP 402, or `error=license_expired` | [`LicenseExpiredException`](exceptions.md#licenseexpiredexception), with `getRenewUrl()` |
 | Any other error | `TokenRefreshException`. `getError()` is the broker's code, e.g. `invalid_grant`, or `refresh_superseded` (HTTP 409) when another request rotated the token moments ago. |
 | 2xx without `access_token` | `TokenRefreshException` (`refresh_failed`) |
 

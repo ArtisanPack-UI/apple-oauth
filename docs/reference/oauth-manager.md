@@ -1,14 +1,16 @@
 ---
 title: OAuthManager
+menu_order: 30
+redirect_from: api-reference/oauth-manager
 ---
 
-# `OAuthManager`
+# OAuthManager
 
 `ArtisanPackUI\AppleOAuth\OAuth\OAuthManager` drives Sign in with Apple's OAuth 2.0 authorization-code flow. `authorizationUrl()` builds the URL to redirect the user to; `handleCallback()` verifies the returned state, redeems the authorization code, and captures the user's identity.
 
-Since 1.1.0 the Apple calls go through the stateless [`AppleClient`](API-Reference/Apple-Client), or through the [`BrokerClient`](API-Reference/Broker-Client) when `apple-oauth.mode` is `broker`. The behavior of the default `direct` mode hasn't changed.
+Since 1.1.0 the Apple calls go through the stateless [`AppleClient`](apple-client.md), or through the [`BrokerClient`](broker-client.md) when `apple-oauth.mode` is `broker`. The behavior of the default `direct` mode hasn't changed.
 
-Prose walkthrough: [OAuth Flow](Oauth). This page is the terse method reference.
+Prose walkthrough: [OAuth Flow](../oauth.md). This page is the terse method reference.
 
 ## Constants
 
@@ -47,16 +49,16 @@ public function authorizationUrl(
 ): string
 ```
 
-Build the Apple authorization URL for a given user. Details: [OAuth → Connect](Oauth/Connect).
+Build the Apple authorization URL for a given user. Details: [OAuth → Connect](../oauth/connect.md).
 
 - `$userId` — app-side user id. Stashed in the session under `apple-oauth.user_id`.
-- `$override` — explicit scope list. Defaults to the [`ScopeRegistry`](API-Reference/Scope-Registry) union.
+- `$override` — explicit scope list. Defaults to the [`ScopeRegistry`](scope-registry.md) union.
 
-Returns the URL string. Throws [`OAuthException`](API-Reference/Exceptions#oauthexception) when required credentials are missing.
+Returns the URL string. Throws [`OAuthException`](exceptions.md#oauthexception) when required credentials are missing.
 
 The built URL always uses `response_mode=form_post` — Apple gates the one-shot `user` payload on that response mode.
 
-In broker mode it returns the signed broker `/authorize` link instead and stores only `state` and the user ID (the broker runs the nonce). It throws when the broker or `apple-oauth.broker.return_url` isn't configured. See [Broker Mode → Connect](Broker-Mode#connect).
+In broker mode it returns the signed broker `/authorize` link instead and stores only `state` and the user ID (the broker runs the nonce). It throws when the broker or `apple-oauth.broker.return_url` isn't configured. See [Broker Mode → Connect](../broker-mode.md#connect).
 
 ### `handleCallback()`
 
@@ -68,15 +70,15 @@ public function handleCallback(
 ): TokenResponse
 ```
 
-Handle the callback Apple form-posts to your `redirect_uri`. Details: [OAuth → Callback](Oauth/Callback).
+Handle the callback Apple form-posts to your `redirect_uri`. Details: [OAuth → Callback](../oauth/callback.md).
 
 - `$code` — authorization code from Apple's response body.
 - `$returnedState` — the `state` Apple echoed back. Compared to the session-stored value with `hash_equals()`.
 - `$userPayload` — raw JSON `user` field. Present only on the first authorization; `null` on subsequent callbacks.
 
-Returns a [`TokenResponse`](#tokenresponse) with `userId` set from the session. Throws [`OAuthException`](API-Reference/Exceptions#oauthexception) on state mismatch, missing session context, non-HTTPS token endpoint, token-exchange failure, missing required token fields, or any id_token claim mismatch.
+Returns a [`TokenResponse`](#tokenresponse) with `userId` set from the session. Throws [`OAuthException`](exceptions.md#oauthexception) on state mismatch, missing session context, non-HTTPS token endpoint, token-exchange failure, missing required token fields, or any id_token claim mismatch.
 
-In broker mode, `$code` is the broker's one-time code and `$userPayload` is ignored, because the broker relays the name as `account_name`. See [Broker Mode → Callback](Broker-Mode#callback).
+In broker mode, `$code` is the broker's one-time code and `$userPayload` is ignored, because the broker relays the name as `account_name`. See [Broker Mode → Callback](../broker-mode.md#callback).
 
 ### `client()`
 
@@ -84,7 +86,7 @@ In broker mode, `$code` is the broker's one-time code and `$userPayload` is igno
 public function client( ?AppleCredentials $credentials = null ): AppleClient
 ```
 
-*Since 1.1.0.* Returns a stateless [`AppleClient`](API-Reference/Apple-Client) built from explicit credentials or the configured driver. `AppleOAuth::client()` delegates here.
+*Since 1.1.0.* Returns a stateless [`AppleClient`](apple-client.md) built from explicit credentials or the configured driver. `AppleOAuth::client()` delegates here.
 
 ### `brokerClient()`
 
@@ -92,7 +94,7 @@ public function client( ?AppleCredentials $credentials = null ): AppleClient
 public function brokerClient(): BrokerClient
 ```
 
-*Since 1.1.0.* Returns a [`BrokerClient`](API-Reference/Broker-Client) built from the configured broker credentials. Throws `OAuthException` when the broker isn't configured.
+*Since 1.1.0.* Returns a [`BrokerClient`](broker-client.md) built from the configured broker credentials. Throws `OAuthException` when the broker isn't configured.
 
 ### `usesBroker()`
 
@@ -108,11 +110,11 @@ public function usesBroker(): bool
 public function isTrustedRenewUrl( ?string $url ): bool
 ```
 
-*Since 1.1.0.* Returns whether a license `renew_url` from the broker's return is safe to show the user. It's `true` only in broker mode, for URLs on the broker's own host that a browser will also resolve to that host. Delegates to [`BrokerClient::isTrustedRenewUrl()`](API-Reference/Broker-Client), which lists the full rules; since 1.2.0 that includes rejecting backslashes, whitespace, control characters and userinfo. The `renew_url` arrives on the query string, so anyone can forge it, so check it here before linking to it. Returns `false` (rather than throwing) when the broker isn't configured.
+*Since 1.1.0.* Returns whether a license `renew_url` from the broker's return is safe to show the user. It's `true` only in broker mode, for URLs on the broker's own host that a browser will also resolve to that host. Delegates to [`BrokerClient::isTrustedRenewUrl()`](broker-client.md), which lists the full rules; since 1.2.0 that includes rejecting backslashes, whitespace, control characters and userinfo. The `renew_url` arrives on the query string, so anyone can forge it, so check it here before linking to it. Returns `false` (rather than throwing) when the broker isn't configured.
 
 ## `TokenResponse`
 
-`ArtisanPackUI\AppleOAuth\OAuth\TokenResponse` — the immutable value object returned by `handleCallback()`, by the stateless [`AppleClient`](API-Reference/Apple-Client), and by the [`BrokerClient`](API-Reference/Broker-Client). Nothing about it is persisted.
+`ArtisanPackUI\AppleOAuth\OAuth\TokenResponse` — the immutable value object returned by `handleCallback()`, by the stateless [`AppleClient`](apple-client.md), and by the [`BrokerClient`](broker-client.md). Nothing about it is persisted.
 
 ```php
 final class TokenResponse
@@ -144,7 +146,7 @@ final class TokenResponse
 | `idToken` | Raw id_token JWT. Not verified for signature by this package. |
 | `tokenType` | Apple always returns `Bearer`. |
 | `expiresAt` | `Carbon::now()->addSeconds($expiresIn)` when `expires_in` was returned, else `null`. |
-| `profile` | [`AppleUserProfile`](Connection-Model#appleuserprofile) with the merged id_token + one-shot `user` payload identity. Always set on a code exchange. `null` on a refresh without an id_token. *Nullable since 1.1.0.* |
+| `profile` | [`AppleUserProfile`](../connection-model.md#appleuserprofile) with the merged id_token + one-shot `user` payload identity. Always set on a code exchange. `null` on a refresh without an id_token. *Nullable since 1.1.0.* |
 | `expiresIn` | Access-token lifetime in seconds, when reported. *Since 1.1.0.* |
 | `scopes` | Granted scopes. Empty when not reported, and Apple's token endpoint never reports them. *Since 1.1.0.* |
 
@@ -155,11 +157,11 @@ final class TokenResponse
 | `withUserId()` | 1.1.0 | Returns a copy attributed to an app-side user. Required before `TokenManager::store()` on a stateless response. |
 | `toArray()` | 1.1.0 | Renders the broker's site-facing wire shape: `token_type`, `access_token`, `refresh_token`, `expires_in`, `scopes`, `account_email`, `account_name` (`profile->fullName()`), `id_token`. |
 
-Hand off to [`TokenManager::store()`](API-Reference/Token-Manager) to persist.
+Hand off to [`TokenManager::store()`](token-manager.md) to persist.
 
 ## `AppleUserProfile`
 
-`ArtisanPackUI\AppleOAuth\OAuth\AppleUserProfile` — immutable identity value object. Full description: [Connection Model → AppleUserProfile](Connection-Model#appleuserprofile).
+`ArtisanPackUI\AppleOAuth\OAuth\AppleUserProfile` — immutable identity value object. Full description: [Connection Model → AppleUserProfile](../connection-model.md#appleuserprofile).
 
 ```php
 final class AppleUserProfile
@@ -179,8 +181,8 @@ final class AppleUserProfile
 
 ## Related classes
 
-- [`AppleClient`](API-Reference/Apple-Client) — the stateless primitives this manager wraps in direct mode.
-- [`BrokerClient`](API-Reference/Broker-Client) — what this manager delegates to in broker mode.
-- [`ClientSecretGenerator`](API-Reference/Client-Secret-Generator) — mints the ES256 `client_secret` JWT when no static override is configured.
-- [`ScopeRegistry`](API-Reference/Scope-Registry) — supplies the scope list `authorizationUrl()` uses when no `$override` is passed.
-- [`TokenManager`](API-Reference/Token-Manager) — persists the returned `TokenResponse`.
+- [`AppleClient`](apple-client.md) — the stateless primitives this manager wraps in direct mode.
+- [`BrokerClient`](broker-client.md) — what this manager delegates to in broker mode.
+- [`ClientSecretGenerator`](client-secret-generator.md) — mints the ES256 `client_secret` JWT when no static override is configured.
+- [`ScopeRegistry`](scope-registry.md) — supplies the scope list `authorizationUrl()` uses when no `$override` is passed.
+- [`TokenManager`](token-manager.md) — persists the returned `TokenResponse`.

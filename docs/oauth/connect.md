@@ -1,5 +1,6 @@
 ---
 title: Connect
+menu_order: 10
 ---
 
 # Connect
@@ -15,8 +16,8 @@ public function authorizationUrl(
 ): string
 ```
 
-- `$userId` — the app-side user id we're connecting an Apple account to. Stored in the session under the key `apple-oauth.user_id` for [`handleCallback()`](Oauth/Callback) to consume.
-- `$override` — optional explicit scope list. Defaults to the [`ScopeRegistry`](Scopes) union.
+- `$userId` — the app-side user id we're connecting an Apple account to. Stored in the session under the key `apple-oauth.user_id` for [`handleCallback()`](callback.md) to consume.
+- `$override` — optional explicit scope list. Defaults to the [`ScopeRegistry`](../scopes.md) union.
 
 Returns the fully-built authorization URL. Redirect with a plain `redirect( $url )`.
 
@@ -39,7 +40,7 @@ Route::get( '/apple/connect', function ( Request $request ) {
 
 | Session key | Value | Purpose |
 |---|---|---|
-| `apple-oauth.state` | `Str::random( 40 )` | Anti-forgery `state`. [`handleCallback()`](Oauth/Callback) compares the returned value with `hash_equals()`. |
+| `apple-oauth.state` | `Str::random( 40 )` | Anti-forgery `state`. [`handleCallback()`](callback.md) compares the returned value with `hash_equals()`. |
 | `apple-oauth.nonce` | `Str::random( 40 )` | Bound to the id_token via the `nonce` claim; validated on callback. |
 | `apple-oauth.user_id` | `$userId` | The app-side user id the callback should attach the connection to. |
 
@@ -51,11 +52,11 @@ The built URL carries:
 
 | Parameter | Value | Notes |
 |---|---|---|
-| `client_id` | From the [credential driver](Drivers) | Your Services ID. |
-| `redirect_uri` | From the [credential driver](Drivers) | Must be HTTPS and registered under the Services ID's Return URLs. |
+| `client_id` | From the [credential driver](../drivers.md) | Your Services ID. |
+| `redirect_uri` | From the [credential driver](../drivers.md) | Must be HTTPS and registered under the Services ID's Return URLs. |
 | `response_type` | `code` | |
 | `response_mode` | `form_post` | Apple gates the one-shot `user` payload on this — the fragment/query response modes never release it. |
-| `scope` | Space-joined list | The [`ScopeRegistry`](Scopes) union or the caller's `$override`. |
+| `scope` | Space-joined list | The [`ScopeRegistry`](../scopes.md) union or the caller's `$override`. |
 | `state` | The value stashed in session | Random 40 chars. |
 | `nonce` | The value stashed in session | Random 40 chars. |
 
@@ -70,13 +71,13 @@ $url = AppleOAuth::oauth()->authorizationUrl(
 );
 ```
 
-Apple only exposes `name` and `email` today, so this is rarely useful. If you request `email` alone, Apple will not release the one-shot display-name payload — the [`AppleUserProfile`](Connection-Model#appleuserprofile) will have `firstName === null` and `lastName === null` on the callback.
+Apple only exposes `name` and `email` today, so this is rarely useful. If you request `email` alone, Apple will not release the one-shot display-name payload — the [`AppleUserProfile`](../connection-model.md#appleuserprofile) will have `firstName === null` and `lastName === null` on the callback.
 
 ## Failure modes
 
 ### `Apple OAuth credentials are not configured.`
 
-The active [credential driver](Drivers) has an empty `client_id` or `redirect_uri`. Check:
+The active [credential driver](../drivers.md) has an empty `client_id` or `redirect_uri`. Check:
 
 - `config('apple-oauth.driver')` — is it the driver you expect?
 - For `config` driver: are `APPLE_OAUTH_CLIENT_ID` and `APPLE_OAUTH_REDIRECT_URI` set?
@@ -84,7 +85,7 @@ The active [credential driver](Drivers) has an empty `client_id` or `redirect_ur
 
 ### Session lost between `/connect` and callback
 
-`SESSION_SAME_SITE` must be `lax` (default) or `none` for OAuth redirects to include the session cookie. `SESSION_SECURE_COOKIE` must be `false` for local `http://` dev but `true` in production. See the [FAQ](FAQ) entry on state mismatches.
+In direct mode Apple returns with a cross-site `form_post`, and browsers only send a cookie on a cross-site `POST` when it's `SameSite=None; Secure`. Set `SESSION_SAME_SITE=none` and `SESSION_SECURE_COOKIE=true` (the return URL is HTTPS anyway). With `lax` or `strict`, the session cookie is dropped and the state check fails. [Broker mode](../broker-mode.md) returns with a top-level `GET`, so the default `lax` works there. See [Troubleshooting](../troubleshooting.md#the-callback-throws-oauth-state-mismatch-possible-csrf-attempt).
 
 ### Endless redirect loop
 
@@ -92,4 +93,4 @@ Almost always a mismatched `redirect_uri` — the URL registered under the Servi
 
 ## After the redirect
 
-Apple's consent screen appears. On approval, Apple `form_post`s back to your `redirect_uri` with `code`, `state`, and (on first authorization) a `user` field carrying the user's display name JSON. Details: [OAuth → Callback](Oauth/Callback).
+Apple's consent screen appears. On approval, Apple `form_post`s back to your `redirect_uri` with `code`, `state`, and (on first authorization) a `user` field carrying the user's display name JSON. Details: [OAuth → Callback](callback.md).

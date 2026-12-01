@@ -1,5 +1,6 @@
 ---
 title: Client-Secret JWT
+menu_order: 64
 ---
 
 # Client-Secret JWT
@@ -15,7 +16,7 @@ Apple requires the OAuth `client_secret` to be a JWT signed with your `.p8` priv
 
 ## Getting a JWT
 
-You rarely call it directly — [`OAuthManager::handleCallback()`](Oauth/Callback) and [`TokenManager::refresh()`](Tokens) both call `generate()` when no static `client_secret` is on file. To reach the generator explicitly:
+You rarely call it directly — [`OAuthManager::handleCallback()`](oauth/callback.md) and [`TokenManager::refresh()`](tokens.md) both call `generate()` when no static `client_secret` is on file. To reach the generator explicitly:
 
 ```php
 use ArtisanPackUI\AppleOAuth\Facades\AppleOAuth;
@@ -42,7 +43,7 @@ The minted JWT carries the claims Apple documents:
 
 `ClientSecretGenerator` uses the framework `CacheRepository` (Laravel's default cache store). Cache key:
 
-```
+```text
 apple-oauth.client-secret.<sha256(team_id|key_id|client_id|sha256(private_key))>
 ```
 
@@ -71,7 +72,7 @@ Why the six-month max? Apple documents it as the cap for `client_secret` JWTs. S
 
 ES256 is defined only over the P-256 curve. `ClientSecretGenerator` verifies the loaded key's curve is either `prime256v1` (SEC name) or `secp256r1` (NIST name) — anything else, including P-384, throws:
 
-```
+```text
 Apple OAuth private_key must be a P-256 (prime256v1) EC key; ES256 does not accept other curves.
 ```
 
@@ -81,7 +82,7 @@ Apple's Sign in with Apple keys are P-256 by default; you only hit this check if
 
 ## Path or inline PEM
 
-The generator reads `private_key` from the [credential driver](Drivers) and auto-detects whether it's a path or inline PEM:
+The generator reads `private_key` from the [credential driver](drivers.md) and auto-detects whether it's a path or inline PEM:
 
 - If the trimmed value starts with `-----BEGIN`, it's treated as inline PEM.
 - Otherwise, it's treated as a filesystem path and read with `file_get_contents()`.
@@ -98,12 +99,12 @@ For local testing you can bypass the signer entirely by setting a pre-minted JWT
 APPLE_OAUTH_CLIENT_SECRET=eyJhbGciOi...
 ```
 
-When set, [`OAuthManager::handleCallback()`](Oauth/Callback) and [`TokenManager::refresh()`](Tokens) use the string verbatim and never call the generator. `team_id`, `key_id`, and `private_key` are no longer required for the code exchange. Intended for local testing; production should let the signer mint on demand.
+When set, [`OAuthManager::handleCallback()`](oauth/callback.md) and [`TokenManager::refresh()`](tokens.md) use the string verbatim and never call the generator. `team_id`, `key_id`, and `private_key` are no longer required for the code exchange. Intended for local testing; production should let the signer mint on demand.
 
 ## Rotating the `.p8` key
 
 1. Generate a new key in Apple Developer → Keys.
-2. Update `APPLE_OAUTH_KEY_ID` and `APPLE_OAUTH_PRIVATE_KEY` (or persist via the [`database`](Drivers/Database) / [`cms`](Drivers/CMS) driver).
+2. Update `APPLE_OAUTH_KEY_ID` and `APPLE_OAUTH_PRIVATE_KEY` (or persist via the [`database`](drivers/database.md) / [`cms`](drivers/cms.md) driver).
 3. `AppleOAuth::clientSecret()->forget()` to discard the cached JWT.
 4. Revoke the old key in Apple Developer once you've confirmed the new one mints valid JWTs.
 

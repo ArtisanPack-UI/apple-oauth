@@ -22,7 +22,7 @@ use ArtisanPackUI\AppleOAuth\Models\AppleConnection;
  * The bound implementation of {@see TokenProvider}. Delegates to
  * `TokenManager::getValidAccessToken()`, which handles the expiry check and
  * transparent refresh, so a caller receives a token that is safe to use
- * immediately. This class exists so downstream consumers depend on the
+ * immediately. This class exists so consumers depend on the
  * small {@see TokenProvider} contract rather than reaching into the
  * package's OAuth internals.
  *

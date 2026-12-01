@@ -1,8 +1,10 @@
 ---
 title: AppleOAuth
+menu_order: 10
+redirect_from: api-reference/apple-oauth
 ---
 
-# `AppleOAuth`
+# AppleOAuth
 
 `ArtisanPackUI\AppleOAuth\AppleOAuth` is the aggregator class the facade points at. It holds references to the manager singletons and exposes them via accessor methods.
 
@@ -25,7 +27,7 @@ Instantiated once by the service provider; you don't build these directly.
 
 ### `oauth(): OAuthManager`
 
-The OAuth authorization-code flow manager. See [`OAuthManager`](API-Reference/OAuth-Manager).
+The OAuth authorization-code flow manager. See [`OAuthManager`](oauth-manager.md).
 
 ```php
 $url = AppleOAuth::oauth()->authorizationUrl( $userId );
@@ -35,15 +37,15 @@ $response = AppleOAuth::oauth()->handleCallback( $code, $state, $userPayload );
 
 ### `manager(): AppleOAuthManager`
 
-The consumer-facing manager downstream Apple API clients build on. See [`AppleOAuthManager`](API-Reference/Apple-OAuth-Manager).
+Hands out a connection's current access token, refreshing it first when needed. See [`AppleOAuthManager`](apple-oauth-manager.md).
 
 ```php
-$http = AppleOAuth::manager()->request( $connection );
+$token = AppleOAuth::manager()->tokens()->accessTokenFor( $connection );
 ```
 
 ### `clientSecret(): ClientSecretGenerator`
 
-The ES256 `client_secret` JWT signer. See [`ClientSecretGenerator`](API-Reference/Client-Secret-Generator).
+The ES256 `client_secret` JWT signer. See [`ClientSecretGenerator`](client-secret-generator.md).
 
 ```php
 $jwt = AppleOAuth::clientSecret()->generate();
@@ -52,7 +54,7 @@ AppleOAuth::clientSecret()->forget();
 
 ### `tokens(): TokenManager`
 
-The token persistence + refresh manager. See [`TokenManager`](API-Reference/Token-Manager).
+The token persistence + refresh manager. See [`TokenManager`](token-manager.md).
 
 ```php
 $connection = AppleOAuth::tokens()->store( $response );
@@ -61,7 +63,7 @@ $token      = AppleOAuth::tokens()->getValidAccessToken( $connection );
 
 ### `scopes(): ScopeRegistry`
 
-The scope registry. See [`ScopeRegistry`](API-Reference/Scope-Registry).
+The scope registry. See [`ScopeRegistry`](scope-registry.md).
 
 ```php
 // Apple only exposes `name` + `email` today. `register()` is a
@@ -73,7 +75,7 @@ AppleOAuth::scopes()->all();
 
 ### `client( ?AppleCredentials $credentials = null ): AppleClient`
 
-*Since 1.1.0.* Returns a stateless Sign in with Apple client. With no arguments, it uses the configured credential driver. Pass [`AppleCredentials`](API-Reference/Apple-Client#applecredentials) to relay for another app, as an OAuth broker does. The client never touches the session or the database. See [`AppleClient`](API-Reference/Apple-Client) and [Stateless Client](Stateless-Client).
+*Since 1.1.0.* Returns a stateless Sign in with Apple client. With no arguments, it uses the configured credential driver. Pass [`AppleCredentials`](apple-client.md#applecredentials) to relay for another app, as an OAuth broker does. The client never touches the session or the database. See [`AppleClient`](apple-client.md) and [Stateless Client](../stateless-client.md).
 
 ```php
 $url    = AppleOAuth::client()->authorizationUrl( $state, [ 'name', 'email' ], $nonce );
@@ -82,7 +84,7 @@ $tokens = AppleOAuth::client( $credentials )->refresh( $refreshToken );
 
 ### `broker( ?BrokerCredentials $credentials = null ): BrokerClient`
 
-*Since 1.1.0.* Returns a client for the OAuth broker. Pass [`BrokerCredentials`](API-Reference/Broker-Client#brokercredentials) explicitly, or omit them to build from `apple-oauth.broker.*` and the `ap.apple-oauth.broker.credentials` filter. Throws `OAuthException` when no credentials are passed and none are configured. See [`BrokerClient`](API-Reference/Broker-Client) and [Broker Mode](Broker-Mode).
+*Since 1.1.0.* Returns a client for the OAuth broker. Pass [`BrokerCredentials`](broker-client.md#brokercredentials) explicitly, or omit them to build from `apple-oauth.broker.*` and the `ap.apple-oauth.broker.credentials` filter. Throws `OAuthException` when no credentials are passed and none are configured. See [`BrokerClient`](broker-client.md) and [Broker Mode](../broker-mode.md).
 
 ### `usesBroker(): bool`
 
@@ -130,4 +132,4 @@ $driver = app( ConfigurationRepository::class );
 $driver->save( [ /* ... */ ] );
 ```
 
-See [Credential Drivers](Drivers) and [`ConfigurationRepository`](API-Reference/Configuration-Repository).
+See [Credential Drivers](../drivers.md) and [`ConfigurationRepository`](configuration-repository.md).

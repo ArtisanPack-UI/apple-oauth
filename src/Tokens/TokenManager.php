@@ -39,9 +39,10 @@ use Illuminate\Support\Carbon;
  *   1. Call `store()` with the {@see TokenResponse} returned by
  *      `OAuthManager::handleCallback()` to persist an encrypted connection
  *      row for the user.
- *   2. Before making an Apple API call, call `getValidAccessToken()` — the
- *      manager checks expiry and refreshes transparently via Apple's
- *      `/auth/token` endpoint with `grant_type=refresh_token`.
+ *   2. Whenever the current access token is needed, call
+ *      `getValidAccessToken()` — the manager checks expiry and refreshes
+ *      transparently via Apple's `/auth/token` endpoint with
+ *      `grant_type=refresh_token`.
  *
  * On refresh failure the connection is marked disconnected when Apple
  * returns `invalid_grant` (revoked grant) or when no refresh token was ever
