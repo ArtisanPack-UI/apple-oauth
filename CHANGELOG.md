@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-30
+
 ### Added
 - User-facing messages are translatable ([#31](https://github.com/ArtisanPack-UI/apple-oauth/issues/31)). The package ships every string in `lang/en.json`, loads it as a JSON catalogue, and publishes the catalogues to `lang/vendor/apple-oauth/` with `php artisan vendor:publish --tag=apple-oauth-lang`, where an app can override individual strings. The read-only `config` driver and missing-`cms-framework` messages now go through `__()` like the rest.
 - Translations: Spanish (`es`), French (`fr`), German (`de`), Brazilian Portuguese (`pt_BR`), Japanese (`ja`), Simplified Chinese (`zh_CN`), Italian (`it`), and Arabic (`ar`) catalogues ([#32](https://github.com/ArtisanPack-UI/apple-oauth/issues/32)–[#39](https://github.com/ArtisanPack-UI/apple-oauth/issues/39)). They are machine-translated and waiting for native-speaker review. Technical identifiers (`private_key`, `id_token`, `client_secret`, config keys, driver names) stay in English.
