@@ -1,12 +1,14 @@
 ---
 title: AppleClient
+menu_order: 40
+redirect_from: api-reference/apple-client
 ---
 
-# `AppleClient`
+# AppleClient
 
 *Since 1.1.0.*
 
-`ArtisanPackUI\AppleOAuth\OAuth\AppleClient` provides the stateless OAuth primitives for talking to Apple directly. Nothing here touches the session or the database. Prose walkthrough: [Stateless Client](Stateless-Client). This page is the terse method reference.
+`ArtisanPackUI\AppleOAuth\OAuth\AppleClient` provides the stateless OAuth primitives for talking to Apple directly. Nothing here touches the session or the database. Prose walkthrough: [Stateless Client](../stateless-client.md). This page is the terse method reference.
 
 ## Constants
 
@@ -90,7 +92,7 @@ public function exchangeCode(
 ): TokenResponse
 ```
 
-Exchanges an authorization code without persisting anything. Validates the id_token's `iss`, `aud`, `exp`, and `sub` claims. When `$nonce` isn't null, it also validates `nonce`, and an empty string always fails. Merges the one-shot `user` payload's name into the profile. Returns a [`TokenResponse`](API-Reference/OAuth-Manager#tokenresponse) with `userId === null`.
+Exchanges an authorization code without persisting anything. Validates the id_token's `iss`, `aud`, `exp`, and `sub` claims. When `$nonce` isn't null, it also validates `nonce`, and an empty string always fails. Merges the one-shot `user` payload's name into the profile. Returns a [`TokenResponse`](oauth-manager.md#tokenresponse) with `userId === null`.
 
 Throws `OAuthException` when Apple rejects the exchange (`getError()` holds Apple's code), the token endpoint isn't HTTPS, a required field is missing, or a claim fails.
 
@@ -106,7 +108,7 @@ Throws `TokenRefreshException`. `getError()` is `invalid_grant` for a revoked gr
 
 ### `clientSecret(): string`
 
-The `client_secret` to send: the static override on the credentials if set, else a cached ES256 JWT from [`ClientSecretGenerator::generateFor()`](API-Reference/Client-Secret-Generator#generatefor).
+The `client_secret` to send: the static override on the credentials if set, else a cached ES256 JWT from [`ClientSecretGenerator::generateFor()`](client-secret-generator.md#generatefor-applecredentials-credentials-string).
 
 ## `AppleCredentials`
 
@@ -135,4 +137,4 @@ final class AppleCredentials
 | `redirectUri` | Needed only for the consent URL and the code exchange. |
 | `clientSecret` | Pre-minted JWT. Bypasses the signer. |
 
-`fromRepository()` reads every value from a [credential driver](API-Reference/Configuration-Repository) and normalizes empty strings to `null`.
+`fromRepository()` reads every value from a [credential driver](configuration-repository.md) and normalizes empty strings to `null`.

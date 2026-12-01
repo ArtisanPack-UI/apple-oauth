@@ -1,5 +1,7 @@
 ---
 title: Exceptions
+menu_order: 120
+redirect_from: api-reference/exceptions
 ---
 
 # Exceptions
@@ -39,7 +41,7 @@ public function getRenewUrl(): ?string;
 
 `ArtisanPackUI\AppleOAuth\Exceptions\OAuthException`
 
-Thrown by [`OAuthManager`](API-Reference/OAuth-Manager), [`AppleClient`](API-Reference/Apple-Client), [`BrokerClient`](API-Reference/Broker-Client), and [`ClientSecretGenerator`](API-Reference/Client-Secret-Generator) when the OAuth negotiation itself fails.
+Thrown by [`OAuthManager`](oauth-manager.md), [`AppleClient`](apple-client.md), [`BrokerClient`](broker-client.md), and [`ClientSecretGenerator`](client-secret-generator.md) when the OAuth negotiation itself fails.
 
 ### Thrown by `OAuthManager::authorizationUrl()`
 
@@ -92,7 +94,7 @@ Thrown by [`OAuthManager`](API-Reference/OAuth-Manager), [`AppleClient`](API-Ref
 
 `ArtisanPackUI\AppleOAuth\Exceptions\TokenRefreshException`
 
-Thrown by [`TokenManager`](API-Reference/Token-Manager), `AppleClient::refresh()`, `BrokerClient::refresh()`, and every [`TokenProvider`](API-Reference/Token-Provider) implementation when a valid access token can't be produced.
+Thrown by [`TokenManager`](token-manager.md), `AppleClient::refresh()`, `BrokerClient::refresh()`, and every [`TokenProvider`](token-provider.md) implementation when a valid access token can't be produced.
 
 | Message | Cause | Side effect |
 |---|---|---|
@@ -109,7 +111,7 @@ Thrown by [`TokenManager`](API-Reference/Token-Manager), `AppleClient::refresh()
 
 *Since 1.1.0.* `ArtisanPackUI\AppleOAuth\Exceptions\LicenseExpiredException` extends `TokenRefreshException`.
 
-Thrown in [broker mode](Broker-Mode) when the broker refuses a refresh because the site's plugin license has lapsed past its grace period (HTTP `402` / `error=license_expired`). The message is `The Apple connection cannot be refreshed because the site license has expired.`
+Thrown in [broker mode](../broker-mode.md) when the broker refuses a refresh because the site's plugin license has lapsed past its grace period (HTTP `402` / `error=license_expired`). The message is `The Apple connection cannot be refreshed because the site license has expired.`
 
 **The connection stays connected.** Unlike a revoked grant, the Apple authorization is still valid, so refreshes resume once the license is renewed at `getRenewUrl()`, and the user doesn't need to reconnect.
 

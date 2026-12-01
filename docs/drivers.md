@@ -1,5 +1,6 @@
 ---
 title: Credential Drivers
+menu_order: 44
 ---
 
 # Credential Drivers
@@ -10,9 +11,9 @@ Three drivers ship in the box; pick the one that matches how your project stores
 
 | Driver | Storage | Writable? | Best for |
 |---|---|---|---|
-| [`config`](Drivers/Config) (default) | `config/apple-oauth.php` / `.env` | No | Single-tenant apps where credentials belong in the deploy pipeline. |
-| [`database`](Drivers/Database) | `apple_configurations` table (`private_key` + `client_secret` encrypted) | Yes | Multi-tenant apps, admin-UI-managed credentials, credential rotation without a deploy. |
-| [`cms`](Drivers/CMS) | CMS framework Settings module (`private_key` + `client_secret` encrypted) | Yes | Projects already using `artisanpack-ui/cms-framework` — credentials live alongside every other site-level setting. |
+| [`config`](drivers/config.md) (default) | `config/apple-oauth.php` / `.env` | No | Single-tenant apps where credentials belong in the deploy pipeline. |
+| [`database`](drivers/database.md) | `apple_configurations` table (`private_key` + `client_secret` encrypted) | Yes | Multi-tenant apps, admin-UI-managed credentials, credential rotation without a deploy. |
+| [`cms`](drivers/cms.md) | CMS framework Settings module (`private_key` + `client_secret` encrypted) | Yes | Projects already using `artisanpack-ui/cms-framework` — credentials live alongside every other site-level setting. |
 
 ## Selecting a driver
 
@@ -28,7 +29,7 @@ Or in `config/apple-oauth.php`:
 'driver' => 'database',
 ```
 
-The service provider re-reads `config('apple-oauth.driver')` every time it resolves the [`ConfigurationRepository`](API-Reference/Configuration-Repository) binding, so runtime overrides work — useful for tests, multi-tenant middleware that swaps drivers per-tenant, etc.
+The service provider re-reads `config('apple-oauth.driver')` every time it resolves the [`ConfigurationRepository`](reference/configuration-repository.md) binding, so runtime overrides work — useful for tests, multi-tenant middleware that swaps drivers per-tenant, etc.
 
 ## The contract
 
@@ -60,7 +61,7 @@ if ( $config->isConfigured() ) {
 }
 ```
 
-Full reference: [API Reference → Configuration Repository](API-Reference/Configuration-Repository).
+Full reference: [API Reference → Configuration Repository](reference/configuration-repository.md).
 
 ## `isConfigured()` semantics
 
@@ -69,7 +70,7 @@ Every driver applies the same rule:
 1. `client_id` and `redirect_uri` are always required.
 2. **Plus** either a pre-minted `client_secret` OR the full signer inputs (`team_id`, `key_id`, `private_key`).
 
-So `isConfigured()` returns `true` for either the "generated" mode (signer mints the JWT) or the "static override" mode (a pre-minted JWT is on file). See [Installation → Configuration](Installation/Configuration) for the two-mode split.
+So `isConfigured()` returns `true` for either the "generated" mode (signer mints the JWT) or the "static override" mode (a pre-minted JWT is on file). See [Installation → Configuration](installation/configuration.md) for the two-mode split.
 
 ## Writing your own driver
 
@@ -92,9 +93,9 @@ Because `AppleOAuthServiceProvider::register()` uses `$this->app->bind()` (not `
 
 ## Deeper topics
 
-- [`config` driver](Drivers/Config) — env / config-file reader.
-- [`database` driver](Drivers/Database) — encrypted `apple_configurations` row, atomic upsert.
-- [`cms` driver](Drivers/CMS) — Settings-module integration and sanitize-time encryption.
+- [`config` driver](drivers/config.md) — env / config-file reader.
+- [`database` driver](drivers/database.md) — encrypted `apple_configurations` row, atomic upsert.
+- [`cms` driver](drivers/cms.md) — Settings-module integration and sanitize-time encryption.
 
 ---
-Continue to [OAuth Flow](Oauth) →
+Continue to [OAuth Flow](oauth.md) →

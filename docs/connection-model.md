@@ -1,5 +1,6 @@
 ---
 title: Connection Model
+menu_order: 68
 ---
 
 # Connection Model
@@ -90,7 +91,7 @@ public function isExpired(): bool
 }
 ```
 
-Missing `expires_at` is treated as expired. The 60-second buffer means [`TokenManager`](Tokens) refreshes proactively — no API call ever ships with a token about to die.
+Missing `expires_at` is treated as expired. The 60-second buffer means [`TokenManager`](tokens.md) refreshes proactively, so a token it hands out is never about to expire.
 
 ### `isConnected(): bool`
 
@@ -120,7 +121,7 @@ public function grantedScopes(): array
 }
 ```
 
-Returns `[]` for a fresh connection where `scopes` hasn't been populated. See [Scopes](Scopes) for the registry that produces the union.
+Returns `[]` for a fresh connection where `scopes` hasn't been populated. See [Scopes](scopes.md) for the registry that produces the union.
 
 ### `markDisconnected( ?string $reason = null ): void`
 
@@ -135,11 +136,11 @@ public function markDisconnected( ?string $reason = null ): void
 }
 ```
 
-Called by [`TokenManager::refresh()`](Tokens) automatically on `invalid_grant`. Call it manually when a user requests disconnection through your UI. See [OAuth → Disconnect](Oauth/Disconnect).
+Called by [`TokenManager::refresh()`](tokens.md) automatically on `invalid_grant`. Call it manually when a user requests disconnection through your UI. See [OAuth → Disconnect](oauth/disconnect.md).
 
 ## `AppleUserProfile`
 
-`ArtisanPackUI\AppleOAuth\OAuth\AppleUserProfile` is the immutable value object [`OAuthManager::handleCallback()`](Oauth/Callback) returns as part of the [`TokenResponse`](API-Reference/OAuth-Manager#tokenresponse). Only `sub` and `email` are copied into the `AppleConnection` row by [`TokenManager::store()`](Tokens) — the `apple_connections` schema has no name columns. **`firstName` and `lastName` are your application's to persist**: Apple releases them only on the very first authorization for a given Services ID, and never re-emits them. Copy them into your own `users` table (or wherever you keep display names) inside your callback handler, before the initial redirect back.
+`ArtisanPackUI\AppleOAuth\OAuth\AppleUserProfile` is the immutable value object [`OAuthManager::handleCallback()`](oauth/callback.md) returns as part of the [`TokenResponse`](reference/oauth-manager.md#tokenresponse). Only `sub` and `email` are copied into the `AppleConnection` row by [`TokenManager::store()`](tokens.md) — the `apple_connections` schema has no name columns. **`firstName` and `lastName` are your application's to persist**: Apple releases them only on the very first authorization for a given Services ID, and never re-emits them. Copy them into your own `users` table (or wherever you keep display names) inside your callback handler, before the initial redirect back.
 
 ```php
 final class AppleUserProfile
@@ -160,7 +161,7 @@ final class AppleUserProfile
 - `sub` — Apple's stable identifier for this user under this Services ID. Validated non-empty by `OAuthManager::validateIdTokenClaims()`.
 - `email` — id_token `email` claim, if present.
 - `firstName` / `lastName` — extracted from the one-shot `user` form field, only on the first authorization.
-- `displayName` — the full name when it arrived as one string rather than split into given and family names. In [broker mode](Broker-Mode) it holds the broker's `account_name`. *Since 1.1.0.*
+- `displayName` — the full name when it arrived as one string rather than split into given and family names. In [broker mode](broker-mode.md) it holds the broker's `account_name`. *Since 1.1.0.*
 - `fullName()` — returns `displayName` if set, otherwise `firstName` and `lastName` joined with a space, or `null` when no name was released. *Since 1.1.0.*
 - `hasName()` — `true` when `fullName()` is non-null. Effectively "was this the first authorization?" — false on every subsequent callback.
 

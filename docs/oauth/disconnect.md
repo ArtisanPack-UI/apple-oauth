@@ -1,10 +1,11 @@
 ---
 title: Disconnect
+menu_order: 30
 ---
 
 # Disconnect
 
-Disconnect a user's Apple connection so subsequent authorized-request calls fail loudly instead of silently succeeding.
+Disconnect a user's Apple connection so later requests for its access token fail loudly instead of silently succeeding.
 
 ## No built-in route
 
@@ -37,11 +38,11 @@ Route::post( '/apple/disconnect', function ( Request $request ) {
 
 The tokens are **left on the row**. This is deliberate — an admin can inspect the last-known state after a disconnect, and reconnecting doesn't need to re-fetch identity from Apple if the id_token's `sub` is unchanged.
 
-## Effect on API calls
+## Effect on token requests
 
-Once disconnected, [`AppleOAuthManager::request()`](API-Reference/Apple-OAuth-Manager) throws `TokenRefreshException("Apple connection is disconnected.")` immediately, without hitting Apple. Same for [`TokenManager::getValidAccessToken()`](Tokens) and any code that resolves through [`TokenProvider::accessTokenFor()`](API-Reference/Token-Provider).
+Once disconnected, [`AppleOAuthManager::request()`](../reference/apple-oauth-manager.md) throws `TokenRefreshException("Apple connection is disconnected.")` immediately, without hitting Apple. Same for [`TokenManager::getValidAccessToken()`](../tokens.md) and any code that resolves through [`TokenProvider::accessTokenFor()`](../reference/token-provider.md).
 
-Downstream code should catch this and prompt for reconnect:
+Code that asks for the token should catch this and prompt the user to reconnect:
 
 ```php
 use ArtisanPackUI\AppleOAuth\Exceptions\TokenRefreshException;
@@ -58,15 +59,15 @@ try {
 
 Point the user back at your `/apple/connect` route. When they authorize again:
 
-- [`OAuthManager::handleCallback()`](Oauth/Callback) returns a fresh `TokenResponse`.
-- [`TokenManager::store()`](Tokens) uses `AppleConnection::firstOrNew( [ 'user_id' => ... ] )`, so the existing row is updated in place — same `id`, same relationships.
+- [`OAuthManager::handleCallback()`](callback.md) returns a fresh `TokenResponse`.
+- [`TokenManager::store()`](../tokens.md) uses `AppleConnection::firstOrNew( [ 'user_id' => ... ] )`, so the existing row is updated in place — same `id`, same relationships.
 - `status` flips back to `'connected'`, `disconnect_reason` is cleared, and fresh tokens are stored.
 
 The one-shot `user` payload will not be included on the reconnect (Apple only ever emits it on the first authorization for a Services ID + user pair). `TokenManager::store()` preserves the existing `email` and `apple_user_id` when the incoming profile is partial.
 
 ## Automatic disconnection on `invalid_grant`
 
-The package auto-disconnects when Apple rejects a refresh with `error=invalid_grant`. [`TokenManager::refresh()`](Tokens) calls `markDisconnected( 'Refresh token revoked or expired.' )` on that specific error before throwing `TokenRefreshException`. Details: [Tokens](Tokens).
+The package auto-disconnects when Apple rejects a refresh with `error=invalid_grant`. [`TokenManager::refresh()`](../tokens.md) calls `markDisconnected( 'Refresh token revoked or expired.' )` on that specific error before throwing `TokenRefreshException`. Details: [Tokens](../tokens.md).
 
 ## Local-only revocation
 

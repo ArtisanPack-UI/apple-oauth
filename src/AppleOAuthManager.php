@@ -19,14 +19,14 @@ use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\PendingRequest;
 
 /**
- * Consumer-facing manager for downstream Apple API clients.
+ * Hands out a connection's current Apple access token.
  *
- * Wraps the token-refresh + HTTP-request wiring a caller would otherwise
- * reassemble by hand: ask a {@see TokenProvider} for a currently-valid
- * bearer token, put it on a Laravel {@see PendingRequest}, hand the request
- * back. Downstream packages (calendar, mail) build on top of it and never
- * touch the OAuth internals — the manager is the only class they need to
- * type-hint from this package to make an authorized request.
+ * Asks a {@see TokenProvider} for a currently-valid access token,
+ * refreshing it first when it has expired, and can put it on a Laravel
+ * {@see PendingRequest}. Sign in with Apple is an identity provider: the
+ * token only works against Apple's own `/auth/*` endpoints, such as
+ * `/auth/revoke`, and cannot authorize iCloud CalDAV, CardDAV or Mail,
+ * which only accept an Apple ID with an app-specific password.
  *
  * @since 1.0.0
  */
@@ -42,11 +42,10 @@ class AppleOAuthManager
      * Build a Laravel HTTP client pre-authorized with the connection's
      * current access token.
      *
-     * A downstream caller uses it like the framework's own factory:
-     *
-     *     $response = AppleOAuth::manager()->request( $connection )
-     *         ->acceptJson()
-     *         ->get( 'https://caldav.icloud.com/...' );
+     * The token is sent as an `Authorization: Bearer` header. Apple's own
+     * endpoints don't accept bearer tokens (revocation takes the token in
+     * the form body, see {@see tokens()}), so this is only useful for an
+     * endpoint of your own, such as an OAuth broker, that does.
      *
      * The token is resolved through {@see TokenProvider::accessTokenFor()},
      * which refreshes transparently when the stored token has expired, so
@@ -70,8 +69,8 @@ class AppleOAuthManager
     /**
      * Access the underlying token provider.
      *
-     * Handed out for consumers that need only the token string (e.g. to
-     * hand to a third-party SDK that owns its own HTTP client).
+     * Handed out for consumers that need only the token string, such as a
+     * call to Apple's `/auth/revoke` endpoint.
      *
      * @since 1.0.0
      */

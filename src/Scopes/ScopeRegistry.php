@@ -26,8 +26,8 @@ use ArtisanPackUI\Hooks\Facades\Filter;
  *
  * Apple's Sign in with Apple flow only exposes `name` and `email`
  * scopes today, but the registry is shaped generically so that any
- * future Apple-issued scope (or a bring-your-own baseline for a
- * downstream broker) can be layered in without a signature change.
+ * future Apple-issued scope (or a bring-your-own baseline for an
+ * OAuth broker) can be layered in without a signature change.
  *
  * @since 1.0.0
  */
@@ -44,8 +44,8 @@ class ScopeRegistry
     /**
      * `name` and `email` are always requested so the Apple `user`
      * payload (only released on the first authorization) reaches the
-     * callback. Everything else is contributed by service packages
-     * via the filter hook.
+     * callback. Anything else comes from the filter hook or
+     * `register()`, reserved for scopes Apple may add later.
      *
      * @var list<string>
      */

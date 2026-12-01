@@ -1,5 +1,6 @@
 ---
 title: Requirements
+menu_order: 30
 ---
 
 # Requirements
@@ -19,25 +20,25 @@ The service provider auto-registers via Laravel's package discovery.
 ## Required ArtisanPack packages
 
 - **`artisanpack-ui/core` ^1.0** — pulled in transitively.
-- **`artisanpack-ui/hooks` ^1.2** — the [scope registry](Scopes) uses the `ap.apple-oauth.scopes` filter hook to collect scopes from service packages.
+- **`artisanpack-ui/hooks` ^1.2** — the [scope registry](../scopes.md) uses the `ap.apple-oauth.scopes` filter hook, reserved for scopes Apple may add later.
 
 ## Optional peer packages
 
 | Package | Version | What it enables |
 |---|---|---|
-| [`artisanpack-ui/cms-framework`](https://github.com/ArtisanPack-UI/cms-framework) | any | The `cms` credential driver — stores credentials via the framework's Settings module (see [cms driver](Drivers/CMS)). |
+| [`artisanpack-ui/cms-framework`](https://github.com/ArtisanPack-UI/cms-framework) | any | The `cms` credential driver — stores credentials via the framework's Settings module (see [cms driver](../drivers/cms.md)). |
 
 Not required. The base package boots and works without it; the `cms` driver throws a `RuntimeException` at construction time if you set `APPLE_OAUTH_DRIVER=cms` without the framework installed, so the misconfiguration is discoverable rather than silently broken.
 
 ## Apple Developer
 
 - **Active [Apple Developer Program](https://developer.apple.com/programs/) membership.** Sign in with Apple is not available on free accounts.
-- **An App ID with Sign in with Apple enabled**, plus a Services ID and a Sign in with Apple `.p8` key. See [Apple Developer Setup](Installation/Apple-Developer-Setup).
+- **An App ID with Sign in with Apple enabled**, plus a Services ID and a Sign in with Apple `.p8` key. See [Apple Developer Setup](apple-developer-setup.md).
 
 ## HTTPS
 
 - **The `redirect_uri` must be HTTPS.** Apple refuses to register `http://` return URLs on the Services ID. In development, use Laravel Herd's per-site TLS, `valet secure`, or a similar tool.
-- **`endpoints.token` must be HTTPS.** [`OAuthManager`](API-Reference/OAuth-Manager) and [`TokenManager`](API-Reference/Token-Manager) both refuse to transmit the `client_secret` over cleartext HTTP and throw an exception up front rather than sending the JWT in the clear.
+- **`endpoints.token` must be HTTPS.** [`OAuthManager`](../reference/oauth-manager.md) and [`TokenManager`](../reference/token-manager.md) both refuse to transmit the `client_secret` over cleartext HTTP and throw an exception up front rather than sending the JWT in the clear.
 
 ## Database
 
@@ -59,9 +60,9 @@ The package uses Laravel's `Encrypter` (`APP_KEY`) to encrypt:
 
 ## Session driver
 
-The [OAuth Flow](Oauth) uses the session to persist the CSRF `state`, id_token `nonce`, and app-side user id between the redirect to Apple and the callback. Any Laravel session driver works — cookie, file, database, redis. Just make sure sessions are enabled on the route group that handles your connect and callback routes (the default `web` middleware satisfies this).
+The [OAuth Flow](../oauth.md) uses the session to persist the CSRF `state`, id_token `nonce`, and app-side user id between the redirect to Apple and the callback. Any Laravel session driver works — cookie, file, database, redis. Just make sure sessions are enabled on the route group that handles your connect and callback routes (the default `web` middleware satisfies this).
 
-`SESSION_SAME_SITE` must be `lax` (default) or `none` for OAuth redirects to include the session cookie. Since Apple `form_post`s back to your callback, `SameSite=Strict` will drop the session cookie and the state check will fail — see the [FAQ](FAQ) entry on state mismatches.
+`SESSION_SAME_SITE` must be `lax` (default) or `none` for OAuth redirects to include the session cookie. Since Apple `form_post`s back to your callback, `SameSite=Strict` will drop the session cookie and the state check will fail — see the [FAQ](../faq.md) entry on state mismatches.
 
 ## Cache driver
 

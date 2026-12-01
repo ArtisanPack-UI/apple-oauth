@@ -1,10 +1,12 @@
 ---
 title: TokenManager
+menu_order: 60
+redirect_from: api-reference/token-manager
 ---
 
-# `TokenManager`
+# TokenManager
 
-`ArtisanPackUI\AppleOAuth\Tokens\TokenManager` handles persistence and refresh of Apple OAuth tokens. Since 1.1.0, refreshes go through the stateless [`AppleClient`](API-Reference/Apple-Client), or through the [`BrokerClient`](API-Reference/Broker-Client) in [broker mode](Broker-Mode). Prose walkthrough: [Tokens](Tokens). This page is the terse method reference.
+`ArtisanPackUI\AppleOAuth\Tokens\TokenManager` handles persistence and refresh of Apple OAuth tokens. Since 1.1.0, refreshes go through the stateless [`AppleClient`](apple-client.md), or through the [`BrokerClient`](broker-client.md) in [broker mode](../broker-mode.md). Prose walkthrough: [Tokens](../tokens.md). This page is the terse method reference.
 
 ## Constructor
 
@@ -28,7 +30,7 @@ Bound as a singleton by the service provider, which passes in the default cache 
 public function store( TokenResponse $response ): AppleConnection
 ```
 
-Persist a [`TokenResponse`](API-Reference/OAuth-Manager#tokenresponse) as an encrypted [`AppleConnection`](API-Reference/Connection-Model) row for the response's user.
+Persist a [`TokenResponse`](oauth-manager.md#tokenresponse) as an encrypted [`AppleConnection`](connection-model.md) row for the response's user.
 
 If a connection already exists for the user, it's updated in place so subsequent authorizations refresh identity and tokens rather than creating orphaned rows.
 
@@ -46,7 +48,7 @@ public function getValidAccessToken( AppleConnection $connection ): string
 
 Return a currently-valid access token, refreshing if the current one is expired (or within 60 seconds of expiry).
 
-Throws [`TokenRefreshException`](API-Reference/Exceptions#tokenrefreshexception) when:
+Throws [`TokenRefreshException`](exceptions.md#tokenrefreshexception) when:
 
 - The connection is disconnected.
 - The connection is expired and has no refresh token on file.
@@ -80,10 +82,10 @@ Refreshes of one connection are serialized with a cache lock (`apple-oauth:refre
 | `Apple token refresh response is missing access_token.` | Apple returned 2xx but no `access_token`. |
 | `Another request is still refreshing this Apple connection.` | Waited 10 seconds for another request's refresh lock. `getError()` is `refresh_in_progress`. |
 | `Apple OAuth broker credentials are not configured.` | Broker mode with no broker credentials. `getError()` is `broker_not_configured`. |
-| `The Apple connection cannot be refreshed because the site license has expired.` | Broker returned 402. Thrown as [`LicenseExpiredException`](API-Reference/Exceptions#licenseexpiredexception), and the connection is **not** disconnected. |
+| `The Apple connection cannot be refreshed because the site license has expired.` | Broker returned 402. Thrown as [`LicenseExpiredException`](exceptions.md#licenseexpiredexception), and the connection is **not** disconnected. |
 
 ## Related classes
 
-- [`ClientSecretGenerator`](API-Reference/Client-Secret-Generator) — mints the `client_secret` JWT on refresh when no static override is configured.
-- [`OAuthTokenProvider`](API-Reference/Token-Provider) — the default `TokenProvider` binding, delegates to `getValidAccessToken()`.
-- [`AppleConnection`](API-Reference/Connection-Model) — the persisted row.
+- [`ClientSecretGenerator`](client-secret-generator.md) — mints the `client_secret` JWT on refresh when no static override is configured.
+- [`OAuthTokenProvider`](token-provider.md) — the default `TokenProvider` binding, delegates to `getValidAccessToken()`.
+- [`AppleConnection`](connection-model.md) — the persisted row.

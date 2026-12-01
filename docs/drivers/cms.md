@@ -1,8 +1,9 @@
 ---
 title: CMS Driver
+menu_order: 30
 ---
 
-# `cms` Driver
+# CMS Driver
 
 Delegates credential get / set to the [`artisanpack-ui/cms-framework`](https://github.com/ArtisanPack-UI/cms-framework) Settings module, so Apple OAuth credentials live alongside every other site-level setting the CMS manages. Only available when the framework is installed — the driver fails fast at construction time otherwise.
 
@@ -56,7 +57,7 @@ Reads decrypt via `$this->encrypter->decryptString()`. If the ciphertext can no 
 
 The driver's constructor requires that `apGetSetting()` and `apUpdateSetting()` both exist as global functions. If they don't (i.e., you set `APPLE_OAUTH_DRIVER=cms` without installing `artisanpack-ui/cms-framework`), it throws a `RuntimeException` at construction time:
 
-```
+```text
 artisanpack-ui/apple-oauth: the "cms" credential driver requires artisanpack-ui/cms-framework to be installed (missing helper: apGetSetting()). Install the framework or switch APPLE_OAUTH_DRIVER to "config" or "database".
 ```
 
@@ -78,4 +79,4 @@ The driver caches the loaded settings in a `?array $cache` field. Subsequent get
 ## When not to use it
 
 - Projects without the CMS framework installed.
-- Apps that want a plain, portable credential store — use the [`database` driver](Drivers/Database) instead.
+- Apps that want a plain, portable credential store — use the [`database` driver](database.md) instead.

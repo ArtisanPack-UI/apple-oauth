@@ -90,7 +90,7 @@ class AppleConnection extends Model
     }
 
     /**
-     * Whether the connection is usable for API calls.
+     * Whether the connection can still yield an access token.
      *
      * @since 1.0.0
      */

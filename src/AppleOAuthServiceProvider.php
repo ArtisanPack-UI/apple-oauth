@@ -122,7 +122,7 @@ class AppleOAuthServiceProvider extends ServiceProvider
             );
         } );
 
-        // The downstream seam: a small contract that hands back a
+        // The token seam: a small contract that hands back a
         // currently-valid access token for an AppleConnection. Bound as a
         // singleton against its default implementation so consumers can
         // type-hint the contract, and apps or tests can rebind it to a

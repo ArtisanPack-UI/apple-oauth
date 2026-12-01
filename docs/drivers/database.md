@@ -1,8 +1,9 @@
 ---
 title: Database Driver
+menu_order: 20
 ---
 
-# `database` Driver
+# Database Driver
 
 Stores Apple OAuth app credentials in the `apple_configurations` table. The `private_key` and `client_secret` columns hold sensitive material and are stored encrypted using Laravel's `Encrypter` (`APP_KEY`). Non-sensitive columns (`client_id`, `team_id`, `key_id`, `redirect_uri`) are stored in cleartext.
 
@@ -78,8 +79,8 @@ Every tenant then gets its own `apple_configurations` row on its own database co
 
 ## When not to use it
 
-- Single-tenant apps where credentials belong in the deploy pipeline — the [`config` driver](Drivers/Config) is simpler.
-- Projects already using `artisanpack-ui/cms-framework` — the [`cms` driver](Drivers/CMS) surfaces the credentials alongside every other site setting.
+- Single-tenant apps where credentials belong in the deploy pipeline — the [`config` driver](config.md) is simpler.
+- Projects already using `artisanpack-ui/cms-framework` — the [`cms` driver](cms.md) surfaces the credentials alongside every other site setting.
 
 ## Per-request cache
 

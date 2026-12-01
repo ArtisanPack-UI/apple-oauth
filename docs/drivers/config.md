@@ -1,8 +1,9 @@
 ---
 title: Config Driver
+menu_order: 10
 ---
 
-# `config` Driver
+# Config Driver
 
 The default driver. Reads credentials from Laravel's config repository, which in turn reads from `.env`.
 
@@ -39,19 +40,19 @@ You can also set these values directly in the config file if you'd rather commit
 
 Prefer the path form. `php artisan config:cache` freezes `env()` reads into `bootstrap/cache/config.php`, so an inline PEM would be persisted in cleartext inside the cache file. A path stores only the string; the key bytes stay wherever you point at.
 
-[`ClientSecretGenerator`](API-Reference/Client-Secret-Generator) auto-detects the shape by checking whether the trimmed string starts with `-----BEGIN`.
+[`ClientSecretGenerator`](../reference/client-secret-generator.md) auto-detects the shape by checking whether the trimmed string starts with `-----BEGIN`.
 
 ## Read-only
 
 The `config` driver is read-only. Calling `save()` throws a `RuntimeException`:
 
-```
+```text
 The config driver is read-only. Switch to the database driver to persist credentials.
 ```
 
 This is deliberate — the config driver's whole point is that credentials live in your deploy pipeline. Writing back to the file wouldn't be persisted across container restarts, and mutating environment values at runtime tends to leak between requests.
 
-Need to update credentials programmatically? Switch to the [`database`](Drivers/Database) or [`cms`](Drivers/CMS) driver.
+Need to update credentials programmatically? Switch to the [`database`](database.md) or [`cms`](cms.md) driver.
 
 ## When to use it
 

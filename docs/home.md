@@ -1,47 +1,49 @@
 ---
-title: Home
+title: Overview
+menu_order: 0
 ---
 
-# ArtisanPack UI Apple OAuth Documentation
+# Overview
 
-Welcome to the documentation for **ArtisanPack UI Apple OAuth** — the shared Sign in with Apple broker that powers every ArtisanPack UI Apple service integration.
+**ArtisanPack UI Apple OAuth** adds Sign in with Apple to a Laravel app. It links a user's Apple ID to their account in your app and gives you Apple's verified identity for that user: a stable Apple user ID, their email address (or private relay address) and, on the first authorization, their name.
 
-Downstream packages (starting with calendar sync for [`artisanpack-ui/bookings`](https://github.com/ArtisanPack-UI/bookings)) sit on top of this package — they resolve a valid access token from the shared [`TokenProvider`](API-Reference/Token-Provider) seam and make their Apple API calls, without ever touching the OAuth handshake, client-secret JWT signer, or refresh flow themselves.
+Sign in with Apple is an identity provider. Its only scopes are `name` and `email`, and the access token it issues can't call iCloud services. See [What this package can't do](#what-this-package-cant-do).
 
-Use the navigation below to explore topics. Links use the GitLab wiki page style, so you can jump between pages like [Getting Started](Getting-Started) or [OAuth Flow](Oauth).
+## Features
 
-- [Getting Started](Getting-Started)
-- [Installation](Installation)
-- [Credential Drivers](Drivers)
-- [OAuth Flow](Oauth)
-- [Broker Mode](Broker-Mode)
-- [Stateless Client](Stateless-Client)
-- [Scopes](Scopes)
-- [Tokens](Tokens)
-- [Client-Secret JWT](Client-Secret)
-- [Connection Model](Connection-Model)
-- [API Reference](API-Reference)
-- [Testing](Testing)
-- [FAQ](FAQ)
-- [Contributing](Contributing)
+- **The authorization-code flow.** Builds the consent URL, verifies the returned `state`, `nonce` and `id_token` claims, exchanges the code for tokens and captures the one-shot `user` payload Apple only sends on the first authorization. See [OAuth Flow](oauth.md).
+- **ES256 client-secret signing.** Apple requires the OAuth `client_secret` to be a short-lived JWT signed with your P-256 `.p8` key. The package mints, caches and rotates it. See [Client-Secret JWT](client-secret.md).
+- **Encrypted connection storage** on a per-user `apple_connections` row, with transparent refresh and automatic disconnection when Apple reports the grant revoked. See [Tokens](tokens.md).
+- **Broker mode** (since 1.1.0). Connect, callback and refresh can run through an ArtisanPack UI OAuth broker, so a site holds no Apple client secret or `.p8` key. See [Broker Mode](broker-mode.md).
+- **Stateless relay primitives** (since 1.1.0). [`AppleClient`](stateless-client.md) runs the Apple leg from runtime credentials without the session or database, which is what an OAuth broker is built on.
+- **Credential drivers** ([config, database or CMS](drivers.md)), so credentials live wherever a project already stores its secrets.
 
-If you're new here, start with [Getting Started](Getting-Started).
+## What this package can't do
 
-## What this package does
+- **It can't reach iCloud Calendar, Contacts or Mail.** Apple has no OAuth API for them. iCloud CalDAV, CardDAV and IMAP/SMTP only accept the user's Apple ID with an app-specific password over Basic auth, and they reject a Sign in with Apple bearer token with `401`. Calendar sync is planned for a separate `artisanpack-ui/apple` package (a credential vault plus CalDAV principal discovery), specced in [ArtisanPack-UI/bookings#44](https://github.com/ArtisanPack-UI/bookings/issues/44).
+- **The access token only works against Apple's own `/auth/*` endpoints**, such as [revoking the grant](oauth/disconnect.md#local-only-revocation). Refreshing it also tells you whether the user still has your app linked to their Apple ID. See [Usage](usage.md#check-that-the-apple-link-is-still-active).
+- **It doesn't ship routes or UI.** Apple requires `response_mode=form_post` to release the one-shot `user` payload, so the callback is a `POST` route your app owns. See [OAuth → Callback](oauth/callback.md).
+- **It doesn't revoke the grant on disconnect.** Disconnecting marks the local connection disconnected. See [OAuth → Disconnect](oauth/disconnect.md) to revoke with Apple as well.
 
-`artisanpack-ui/apple-oauth` owns the shared plumbing that every ArtisanPack UI Sign in with Apple integration builds on. It provides:
+## Requirements
 
-- **OAuth2 authorization-code flow** — builds the consent URL, verifies the returned `state` / `nonce` / `id_token` claims, exchanges the authorization code for tokens, and captures the one-shot `user` payload Apple only releases on first authorization.
-- **ES256 `client_secret` JWT signing** — Apple requires the OAuth `client_secret` to be a short-lived JWT signed with the developer's P-256 `.p8` key. The package mints, caches, and rotates one on demand. See [Client-Secret JWT](Client-Secret).
-- **Encrypted token storage** on a per-user `apple_connections` model, with transparent refresh via the [token manager](Tokens) and automatic disconnection on `invalid_grant`.
-- A **scope registry** that lets any installed service package contribute scopes through the `ap.apple-oauth.scopes` filter hook.
-- **Broker mode** (since 1.1.0). Connect, callback, and refresh can run through an ArtisanPack UI OAuth broker, so a site holds no Apple client secret or `.p8` key. See [Broker Mode](Broker-Mode).
-- **Stateless relay primitives** (since 1.1.0). The [`AppleClient`](Stateless-Client) runs the Apple leg from runtime credentials without touching the session or the database, which is what an OAuth broker is built on.
-- **Credential storage drivers** ([config, database, or CMS](Drivers)) so credentials can live wherever a project already stores its secrets.
+- PHP 8.2 or newer with the `openssl` extension
+- Laravel 10, 11, 12 or 13
+- A paid Apple Developer Program membership with a Services ID and a Sign in with Apple key, unless you use [broker mode](broker-mode.md)
+- An HTTPS return URL
 
-## What this package does not do
+Full details: [Requirements](installation/requirements.md).
 
-- It does **not** call Apple APIs. That is the responsibility of downstream service packages (calendar sync, mail, …).
-- It does **not** ship any web routes. Because Apple requires `response_mode=form_post` for scopes that release the one-shot `user` payload, the callback needs to be a `POST` your app owns — see [OAuth → Callback](Oauth/Callback) for the wiring.
-- It does **not** ship a Livewire / React / Vue connection-management UI. Apple's flow is simpler than Google's (no incremental consent, no per-service scope UX), so per-account connect / disconnect is a two-route affair in your app.
-- It does **not** perform remote token revocation on disconnect — the flow marks the local connection disconnected. If you need to revoke with Apple, POST to `https://appleid.apple.com/auth/revoke` from your own code with the full form body Apple requires: `client_id` (your Services ID), `client_secret` (a client-secret JWT — either pre-minted, or `AppleOAuth::clientSecret()->generate()`), `token` (the stored refresh token or access token), and `token_type_hint=refresh_token` (or `access_token`, matching what you pass in `token`). See [OAuth → Disconnect](Oauth/Disconnect) for a full example.
+## Quick install
+
+```bash
+composer require artisanpack-ui/apple-oauth
+php artisan migrate
+```
+
+## Next steps
+
+- [Getting started](getting-started.md): link an Apple ID to a user in a few minutes.
+- [Usage](usage.md): read the verified identity, check the link and disconnect.
+- [Installation](installation.md): Apple Developer setup, configuration and environment variables.
+- [Reference](reference.md): every public class, configuration key and hook.
