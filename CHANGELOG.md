@@ -19,6 +19,7 @@
 
 ### Documentation
 - `docs/` follows the [org documentation standard](https://github.com/ArtisanPack-UI/.github/blob/main/DOCS_STANDARD.md) ([#40](https://github.com/ArtisanPack-UI/apple-oauth/issues/40)). `api-reference/` is now `reference/` and the testing guide is `advanced/testing.md`, each with `redirect_from` for the old slugs. New Usage, Advanced and Troubleshooting pages; the home page follows the home template; contributor notes moved from `docs/contributing.md` into `CONTRIBUTING.md`. A docs-lint workflow checks `docs/` on every pull request.
+- The session-cookie guidance said `SESSION_SAME_SITE=lax` works for the direct-mode callback. Browsers drop `lax` cookies on Apple's cross-site `form_post`, so direct mode needs `SESSION_SAME_SITE=none` with `SESSION_SECURE_COOKIE=true`. Broker mode's `GET` callback works with `lax`. The FAQ also no longer claims Apple sends the `email` claim only on the first authorization; only the `user` object (the name) is one-shot.
 
 ## [1.2.0] - 2026-10-03
 

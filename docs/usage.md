@@ -48,11 +48,15 @@ $connection->email;         // Their email, or a private relay address
 
 `apple_user_id` (the id_token's `sub` claim) never changes for a user under one Services ID, so use it rather than `email` to recognize a returning user. The user can hide their real address behind an `@privaterelay.appleid.com` relay address, which still delivers mail to them.
 
-Apple sends the user's name only once, on the first authorization, and the `apple_connections` table has no name columns. Save it in your callback, because Apple never sends it again:
+Apple sends the user's name only once, on the first authorization, and the `apple_connections` table has no name columns. It's what the user chose to share, not a verified claim, and they can edit it on Apple's consent screen. Save it in your callback, on the user who started the flow, because Apple never sends it again:
 
 ```php
+use App\Models\User;
+
 if ( $response->profile->hasName() ) {
-    $request->user()->forceFill( [ 'name' => $response->profile->fullName() ] )->save();
+    User::findOrFail( $response->userId )
+        ->forceFill( [ 'name' => $response->profile->fullName() ] )
+        ->save();
 }
 ```
 
@@ -72,10 +76,14 @@ use ArtisanPackUI\AppleOAuth\Facades\AppleOAuth;
 try {
     AppleOAuth::tokens()->refresh( $connection );
 } catch ( LicenseExpiredException $e ) {
-    // Broker mode only: the site license lapsed. The Apple link is fine.
+    // Broker mode only: the broker refused because the site license lapsed.
+    // The link's state is unknown; the connection stays connected.
 } catch ( TokenRefreshException $e ) {
     if ( ! $connection->fresh()->isConnected() ) {
-        // The user revoked access, so the connection is now disconnected.
+        // Apple rejected the grant, so the connection is now disconnected.
+    } else {
+        // A transient or configuration failure: the link's state is unknown.
+        // Log it and try again on the next run.
     }
 }
 ```
@@ -90,7 +98,7 @@ There's no built-in disconnect route. Mark the connection disconnected from your
 $connection->markDisconnected( 'Disconnected by user.' );
 ```
 
-This only changes your database. To end the grant on Apple's side too, post the refresh token to Apple's `/auth/revoke` endpoint first. Details and a full example: [OAuth → Disconnect](oauth/disconnect.md).
+This only changes your database. In direct mode you can end the grant on Apple's side too by posting the refresh token to Apple's `/auth/revoke` endpoint first. Broker-mode sites hold no Apple credentials, so the user removes your app from their Apple ID settings instead. Details and a full example: [OAuth → Disconnect](oauth/disconnect.md).
 
 ## Run without your own Apple Developer account
 

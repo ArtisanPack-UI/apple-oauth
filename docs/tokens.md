@@ -22,7 +22,7 @@ $connection = AppleOAuth::tokens()->store( $response );
 1. `AppleConnection::firstOrNew( [ 'user_id' => $response->userId ] )` — creates a fresh row for first authorization, or loads the existing row for a reconnect.
 2. Assigns `apple_user_id` (from the id_token's validated `sub`), `access_token`, `id_token`, `token_type`, `expires_at`, `status = 'connected'`, and clears `disconnect_reason`.
 3. Keeps the existing `apple_user_id` when `profile` is null, and writes `scopes` when the response reports any. *Since 1.1.0.*
-4. Preserves the existing `email` when the incoming `profile->email` is null (Apple omits it on re-authorizations after the first).
+4. Preserves the existing `email` when the incoming `profile->email` is null (so a response without it never clears the saved address).
 5. Preserves the existing `refresh_token` when the incoming `refreshToken` is null or empty (Apple only emits refresh tokens on the initial authorization for a given grant).
 6. Saves.
 

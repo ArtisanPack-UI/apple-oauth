@@ -76,7 +76,7 @@ Neither `markDisconnected()` nor the auto-disconnect path calls Apple's revoke e
 - The user manually revokes the Sign in with Apple grant at [appleid.apple.com](https://appleid.apple.com/) under "Sign in with Apple".
 - Your app hits Apple's revoke endpoint.
 
-If you need remote revocation, POST to `https://appleid.apple.com/auth/revoke` before calling `markDisconnected()`:
+If you need remote revocation, POST to `https://appleid.apple.com/auth/revoke` before calling `markDisconnected()`. This only works in direct mode: in [broker mode](../broker-mode.md) the site holds no Apple client ID or signing key, so the user removes your app from their Apple ID's Sign in with Apple settings instead.
 
 Resolve `client_id` through the **same active credential driver** the signer uses — reading it from `config( 'apple-oauth.client_id' )` alone will send Apple an empty or stale value when `apple-oauth.driver` is `database` or `cms`, and Apple will reject the pair as `invalid_client` because the JWT's `sub` claim won't match:
 
@@ -84,19 +84,26 @@ Resolve `client_id` through the **same active credential driver** the signer use
 use ArtisanPackUI\AppleOAuth\Contracts\ConfigurationRepository;
 use ArtisanPackUI\AppleOAuth\Facades\AppleOAuth;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 $credentials  = app( ConfigurationRepository::class );
 $clientId     = $credentials->getClientId();
 $clientSecret = $credentials->getClientSecret() ?: AppleOAuth::clientSecret()->generate();
 
-Http::asForm()->post( 'https://appleid.apple.com/auth/revoke', [
+$response = Http::asForm()->post( 'https://appleid.apple.com/auth/revoke', [
     'client_id'       => $clientId,
     'client_secret'   => $clientSecret,
     'token'           => $connection->refresh_token,
     'token_type_hint' => 'refresh_token',
 ] );
 
-$connection->markDisconnected( 'Revoked at Apple.' );
+if ( $response->failed() ) {
+    Log::warning( 'Apple token revocation failed.', [ 'status' => $response->status() ] );
+}
+
+$connection->markDisconnected(
+    $response->successful() ? 'Revoked at Apple.' : 'Disconnected locally; Apple revocation failed.',
+);
 ```
 
-Remote revocation is best-effort — Apple can return 200 even if the token wasn't matched. Always update local state after, regardless of the remote response.
+The user asked to disconnect, so the local connection is marked disconnected either way, and the reason records whether Apple accepted the revocation. Retry a failed revocation later, or point the user at their Apple ID settings. Apple can also return 200 for a token it didn't match.

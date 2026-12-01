@@ -112,13 +112,15 @@ Apple sends the `user` field **only on the first authorization** for a given Ser
 
 `buildProfile()` extracts `firstName` and `lastName` from `name`. It **discards** the `email` from the `user` payload — the id_token's `email` claim is the canonical source since it comes from the server-to-server exchange rather than the browser-mediated form POST.
 
-**The name is your application's to persist.** [`TokenManager::store()`](../tokens.md) writes the `sub`, `email`, tokens, expiry, and status into `apple_connections` — the table has no name columns. Copy `firstName` / `lastName` into your own `users` table (or wherever you keep display names) inside the callback handler, before calling `store()` or right after, guarded by `hasName()`:
+**The name is your application's to persist.** [`TokenManager::store()`](../tokens.md) writes the `sub`, `email`, tokens, expiry, and status into `apple_connections` — the table has no name columns. Copy `firstName` / `lastName` into your own `users` table (or wherever you keep display names) inside the callback handler, before calling `store()` or right after, guarded by `hasName()`. Load the user from `$response->userId`, the user who started the flow, rather than whoever is signed in now:
 
 ```php
+use App\Models\User;
+
 $connection = AppleOAuth::tokens()->store( $response );
 
 if ( $response->profile->hasName() ) {
-    $user = $request->user();
+    $user = User::findOrFail( $response->userId );
     $user->first_name ??= $response->profile->firstName;
     $user->last_name  ??= $response->profile->lastName;
     $user->save();

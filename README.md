@@ -1,6 +1,6 @@
 # ArtisanPack UI — Apple OAuth
 
-Sign in with Apple for Laravel. The package links a user's Apple ID to their account in your app and stores Apple's verified identity for them: a stable Apple user ID, their email (or private relay address) and, on the first authorization, their name.
+Sign in with Apple for Laravel. The package links a user's Apple ID to their account in your app and stores Apple's verified identity for them: a stable Apple user ID and their email (or private relay address). On the first authorization Apple also sends the name the user chose to share. It isn't a verified claim and the package doesn't store it, so your app saves it.
 
 Sign in with Apple is an identity provider. Its only scopes are `name` and `email`, and its access token can't call iCloud services. See [What this package can't do](#what-this-package-cant-do).
 
@@ -347,7 +347,7 @@ Applications that need to add a scope imperatively can call `AppleOAuth::scopes(
 
 ## Using the access token
 
-Sign in with Apple tokens are only useful against Apple's own `/auth/*` endpoints. The main one is revocation, which takes the token in the form body. Revoke the refresh token to end the whole grant:
+Sign in with Apple tokens are only useful against Apple's own `/auth/*` endpoints. The main one is revocation, which takes the token in the form body. Revoke the refresh token to end the whole grant. This works in direct mode only: a broker-mode site holds no Apple client ID or signing key, so the user removes your app from their Apple ID settings instead.
 
 ```php
 use ArtisanPackUI\AppleOAuth\Contracts\ConfigurationRepository;
@@ -361,10 +361,12 @@ Http::asForm()->post( 'https://appleid.apple.com/auth/revoke', [
     'client_secret'   => $credentials->getClientSecret() ?: AppleOAuth::clientSecret()->generate(),
     'token'           => $connection->refresh_token,
     'token_type_hint' => 'refresh_token',
-] );
+] )->throw();
 
 $connection->markDisconnected( 'Revoked at Apple.' );
 ```
+
+`throw()` raises a `RequestException` when Apple rejects the request, so the connection is only marked disconnected after Apple accepts it. Catch it to retry later.
 
 When you need the current access token, `AppleOAuth::manager()->tokens()->accessTokenFor( $connection )` refreshes it first if it has expired. Type-hint the `TokenProvider` contract in your own classes so tests can rebind it to a fake:
 

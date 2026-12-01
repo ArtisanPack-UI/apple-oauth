@@ -16,7 +16,7 @@ The migration lives at `database/migrations/2026_09_12_000000_create_apple_conne
 | `id` | `bigInteger` | No | Primary key. |
 | `user_id` | `unsignedBigInteger` | No | Unique. Points at the model named by `apple-oauth.user_model` (default `App\Models\User`). |
 | `apple_user_id` | `string` | Yes | The id_token's `sub` claim — Apple's stable identifier for this user under this Services ID. |
-| `email` | `string` | Yes | The id_token's `email` claim. Apple only releases this on the first authorization; preserved on updates. |
+| `email` | `string` | Yes | The id_token's `email` claim. Preserved on updates when a response arrives without it. |
 | `access_token` | `text` | Yes | Encrypted (`encrypted` cast). |
 | `refresh_token` | `text` | Yes | Encrypted. Apple only issues on the initial authorization; preserved on updates. |
 | `id_token` | `text` | Yes | Encrypted. The raw JWT from the last exchange. |

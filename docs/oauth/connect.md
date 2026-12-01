@@ -85,7 +85,7 @@ The active [credential driver](../drivers.md) has an empty `client_id` or `redir
 
 ### Session lost between `/connect` and callback
 
-`SESSION_SAME_SITE` must be `lax` (default) or `none` for OAuth redirects to include the session cookie. `SESSION_SECURE_COOKIE` must be `false` for local `http://` dev but `true` in production. See the [FAQ](../faq.md) entry on state mismatches.
+In direct mode Apple returns with a cross-site `form_post`, and browsers only send a cookie on a cross-site `POST` when it's `SameSite=None; Secure`. Set `SESSION_SAME_SITE=none` and `SESSION_SECURE_COOKIE=true` (the return URL is HTTPS anyway). With `lax` or `strict`, the session cookie is dropped and the state check fails. [Broker mode](../broker-mode.md) returns with a top-level `GET`, so the default `lax` works there. See [Troubleshooting](../troubleshooting.md#the-callback-throws-oauth-state-mismatch-possible-csrf-attempt).
 
 ### Endless redirect loop
 

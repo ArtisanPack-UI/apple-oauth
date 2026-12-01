@@ -71,11 +71,11 @@ Plan a re-encryption pass alongside key rotations. If you can't, at minimum re-s
 
 No. Sign in with Apple is an identity provider: its only scopes are `name` and `email`, and Apple has no OAuth API for iCloud. iCloud CalDAV, CardDAV and IMAP/SMTP only accept the user's Apple ID with an app-specific password over Basic auth, and they reject the access token with `401`. The token only works against Apple's own `/auth/*` endpoints, such as revocation. Calendar sync is planned for a separate `artisanpack-ui/apple` package, specced in [ArtisanPack-UI/bookings#44](https://github.com/ArtisanPack-UI/bookings/issues/44).
 
-### Why is the user's email null on the second sign-in?
+### Why is the user's name missing on later sign-ins?
 
-Apple only releases the `email` claim on the **first** authorization for a given Services ID + user pair. On the second and subsequent authorizations Apple omits it. [`TokenManager::store()`](tokens.md) preserves the previously-stored `email` on updates — you don't lose it, but if you delete the `apple_connections` row and reconnect the same user, the email will already be `null` from Apple's side.
+Apple sends the one-shot `user` object, which carries the name, only on the **first** authorization for a given Services ID + user pair, and never again. Save the name in your callback the first time. See [OAuth → Callback](oauth/callback.md#the-one-shot-user-payload).
 
-Same story for the display name — released once, on the first `user` form-post payload, never again.
+The email is different: it comes from the id_token's `email` claim, which Apple includes on later authorizations too. If a response ever arrives without it, [`TokenManager::store()`](tokens.md) keeps the email already stored.
 
 ### Does Apple issue a refresh token on refresh?
 
@@ -118,4 +118,4 @@ The OAuth flow uses `$userId` as passed to [`OAuthManager::authorizationUrl()`](
 
 ### Can I connect multiple Apple accounts per user?
 
-Not out of the box — the `apple_connections.user_id` column has a `unique` index. Add a `provider_account` column and drop the unique index in a migration if you need this. Sign in with Apple identifies one person, so most apps link one Apple ID per user.
+Not out of the box. The `apple_connections.user_id` column has a `unique` index, and [`TokenManager::store()`](tokens.md) looks rows up by `user_id`, so connecting a second Apple ID updates the first row. Changing the schema alone isn't enough: you'd also need your own storage and lookup keyed by `apple_user_id` in place of `store()`. Sign in with Apple identifies one person, so most apps link one Apple ID per user.

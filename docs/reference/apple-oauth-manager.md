@@ -59,7 +59,7 @@ Type-hint | Use for
 
 ## Example: revoke a grant with Apple
 
-Apple's `/auth/revoke` endpoint takes the token in the form body, together with your client ID and a client secret. Revoke the refresh token to end the whole grant:
+Apple's `/auth/revoke` endpoint takes the token in the form body, together with your client ID and a client secret. Revoke the refresh token to end the whole grant. This works in direct mode only:
 
 ```php
 use ArtisanPackUI\AppleOAuth\Contracts\ConfigurationRepository;
@@ -73,9 +73,9 @@ Http::asForm()->post( 'https://appleid.apple.com/auth/revoke', [
     'client_secret'   => $credentials->getClientSecret() ?: AppleOAuth::clientSecret()->generate(),
     'token'           => $connection->refresh_token,
     'token_type_hint' => 'refresh_token',
-] );
+] )->throw();
 
 $connection->markDisconnected( 'Revoked at Apple.' );
 ```
 
-In broker mode the site holds no client secret, so revocation has to go through the broker. See [OAuth → Disconnect](../oauth/disconnect.md#local-only-revocation).
+`throw()` raises a `RequestException` when Apple rejects the request, so the connection stays connected and you can retry. In broker mode the site holds no Apple client ID or signing key, so it can't call `/auth/revoke`; the user removes your app from their Apple ID settings instead. See [OAuth → Disconnect](../oauth/disconnect.md#local-only-revocation).

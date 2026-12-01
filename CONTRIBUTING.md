@@ -49,8 +49,8 @@ composer install
 
 ```bash
 composer test
-./vendor/bin/pest tests/Feature/OAuth/OAuthManagerTest.php
-./vendor/bin/pest --filter="handles the callback"
+./vendor/bin/pest tests/Feature/OAuthManagerTest.php
+./vendor/bin/pest --filter="rejects a callback whose state does not match"
 ```
 
 The suite uses Orchestra Testbench with an in-memory SQLite database.

@@ -42,8 +42,7 @@ The `state` parameter that `handleCallback()` checks against the session protect
 **Fix:** Check that:
 
 - `SESSION_DRIVER` isn't `array` or `null`.
-- `SESSION_SAME_SITE` is `lax` (the default) or `none`. `strict` drops the cookie on Apple's cross-site post, and `none` only works with `SESSION_SECURE_COOKIE=true`.
-- `SESSION_SECURE_COOKIE` matches the scheme. Apple's return URL is HTTPS, so production needs `true`.
+- In direct mode, `SESSION_SAME_SITE` is `none` and `SESSION_SECURE_COOKIE` is `true`. Apple returns with a cross-site `form_post`, and browsers drop `lax` and `strict` cookies on a cross-site `POST`. Broker mode returns with a `GET`, so the default `lax` works there.
 - The connect route and the return URL are on the same host, or the session cookie's domain covers both.
 
 ## The callback throws "OAuth session missing user context."

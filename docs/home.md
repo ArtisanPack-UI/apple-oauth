@@ -5,7 +5,7 @@ menu_order: 0
 
 # Overview
 
-**ArtisanPack UI Apple OAuth** adds Sign in with Apple to a Laravel app. It links a user's Apple ID to their account in your app and gives you Apple's verified identity for that user: a stable Apple user ID, their email address (or private relay address) and, on the first authorization, their name.
+**ArtisanPack UI Apple OAuth** adds Sign in with Apple to a Laravel app. It links a user's Apple ID to their account in your app and gives you Apple's verified identity for that user: a stable Apple user ID and their email address (or private relay address). On the first authorization Apple also sends the name the user chose to share, which your app stores itself.
 
 Sign in with Apple is an identity provider. Its only scopes are `name` and `email`, and the access token it issues can't call iCloud services. See [What this package can't do](#what-this-package-cant-do).
 

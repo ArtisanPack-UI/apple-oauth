@@ -80,12 +80,12 @@ class RevokeAppleAccessToken
             'client_secret'   => $this->credentials->getClientSecret() ?: AppleOAuth::clientSecret()->generate(),
             'token'           => $this->apple->accessTokenFor( $connection ),
             'token_type_hint' => 'access_token',
-        ] );
+        ] )->throw();
     }
 }
 ```
 
-Revoking the access token alone doesn't end the grant. To disconnect a user at Apple, revoke the refresh token as shown in [OAuth → Disconnect](../oauth/disconnect.md#local-only-revocation).
+`throw()` raises a `RequestException` when Apple rejects the request. The example works in direct mode only: in [broker mode](../broker-mode.md) the site holds no Apple client ID or signing key. To disconnect a user at Apple, see [OAuth → Disconnect](../oauth/disconnect.md#local-only-revocation), which revokes the refresh token.
 
 ## Rebinding for tests
 

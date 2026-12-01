@@ -108,7 +108,7 @@ Throws `TokenRefreshException`. `getError()` is `invalid_grant` for a revoked gr
 
 ### `clientSecret(): string`
 
-The `client_secret` to send: the static override on the credentials if set, else a cached ES256 JWT from [`ClientSecretGenerator::generateFor()`](client-secret-generator.md#generatefor-applecredentials-credentials-string).
+The `client_secret` to send: the static override on the credentials if set, else a cached ES256 JWT from [`ClientSecretGenerator::generateFor()`](client-secret-generator.md#generatefor-applecredentials-credentials--string).
 
 ## `AppleCredentials`
 

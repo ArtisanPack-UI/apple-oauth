@@ -34,7 +34,7 @@ Persist a [`TokenResponse`](oauth-manager.md#tokenresponse) as an encrypted [`Ap
 
 If a connection already exists for the user, it's updated in place so subsequent authorizations refresh identity and tokens rather than creating orphaned rows.
 
-Preserves the stored `email` when the incoming profile omits it (Apple only releases `email` on the first authorization). Preserves the stored `refresh_token` when the incoming `refreshToken` is null or empty (Apple only issues refresh tokens on the initial grant).
+Preserves the stored `email` when the incoming profile omits it. Preserves the stored `refresh_token` when the incoming `refreshToken` is null or empty (Apple only issues refresh tokens on the initial grant).
 
 Sets `status = 'connected'` and clears `disconnect_reason` — a re-connect after a `markDisconnected()` flips the status back automatically.
 

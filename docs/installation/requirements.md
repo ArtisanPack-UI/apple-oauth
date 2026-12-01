@@ -62,7 +62,7 @@ The package uses Laravel's `Encrypter` (`APP_KEY`) to encrypt:
 
 The [OAuth Flow](../oauth.md) uses the session to persist the CSRF `state`, id_token `nonce`, and app-side user id between the redirect to Apple and the callback. Any Laravel session driver works — cookie, file, database, redis. Just make sure sessions are enabled on the route group that handles your connect and callback routes (the default `web` middleware satisfies this).
 
-`SESSION_SAME_SITE` must be `lax` (default) or `none` for OAuth redirects to include the session cookie. Since Apple `form_post`s back to your callback, `SameSite=Strict` will drop the session cookie and the state check will fail — see the [FAQ](../faq.md) entry on state mismatches.
+In direct mode Apple returns with a cross-site `form_post`, and browsers only send a cookie on a cross-site `POST` when it's `SameSite=None; Secure`. Set `SESSION_SAME_SITE=none` and `SESSION_SECURE_COOKIE=true` (the return URL is HTTPS anyway). With `lax` or `strict`, the session cookie is dropped and the state check fails. [Broker mode](../broker-mode.md) returns with a top-level `GET`, so the default `lax` works there. See [Troubleshooting](../troubleshooting.md#the-callback-throws-oauth-state-mismatch-possible-csrf-attempt).
 
 ## Cache driver
 
