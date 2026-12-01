@@ -1,10 +1,12 @@
 ---
 title: ClientSecretGenerator
+menu_order: 70
+redirect_from: api-reference/client-secret-generator
 ---
 
-# `ClientSecretGenerator`
+# ClientSecretGenerator
 
-`ArtisanPackUI\AppleOAuth\OAuth\ClientSecretGenerator` builds and caches Apple's short-lived, ES256-signed `client_secret` JWT. Prose walkthrough: [Client-Secret JWT](Client-Secret). This page is the terse method reference.
+`ArtisanPackUI\AppleOAuth\OAuth\ClientSecretGenerator` builds and caches Apple's short-lived, ES256-signed `client_secret` JWT. Prose walkthrough: [Client-Secret JWT](../client-secret.md). This page is the terse method reference.
 
 ## Constants
 
@@ -38,13 +40,13 @@ Return a currently-valid `client_secret` JWT, minting and caching one if the cac
 
 Cache key:
 
-```
+```text
 apple-oauth.client-secret.<sha256(team_id|key_id|client_id|sha256(private_key))>
 ```
 
 Values are cached for `client_secret_ttl - client_secret_leeway` seconds.
 
-Throws [`OAuthException`](API-Reference/Exceptions#oauthexception) when:
+Throws [`OAuthException`](exceptions.md#oauthexception) when:
 
 - `team_id`, `key_id`, or `client_id` is empty.
 - `private_key` is empty.
@@ -56,7 +58,7 @@ Throws [`OAuthException`](API-Reference/Exceptions#oauthexception) when:
 
 ### `generateFor( AppleCredentials $credentials ): string`
 
-*Since 1.1.0.* Same as `generate()`, but for explicit [`AppleCredentials`](API-Reference/Apple-Client#applecredentials) instead of the bound credential driver. Lets a caller holding credentials at runtime, such as an OAuth broker relaying for an app it doesn't configure globally, mint secrets. Each (team, key, client) set gets its own cache entry. A static `clientSecret` on the credentials is **not** returned here. [`AppleClient::clientSecret()`](API-Reference/Apple-Client#clientsecret-string) checks it first.
+*Since 1.1.0.* Same as `generate()`, but for explicit [`AppleCredentials`](apple-client.md#applecredentials) instead of the bound credential driver. Lets a caller holding credentials at runtime, such as an OAuth broker relaying for an app it doesn't configure globally, mint secrets. Each (team, key, client) set gets its own cache entry. A static `clientSecret` on the credentials is **not** returned here. [`AppleClient::clientSecret()`](apple-client.md#clientsecret-string) checks it first.
 
 `generate()` is now `generateFor( AppleCredentials::fromRepository( $driver ) )`.
 
@@ -76,7 +78,7 @@ AppleOAuth::clientSecret()->forget();
 
 Reads from:
 
-- The [credential driver](Drivers) — `team_id`, `key_id`, `client_id`, `private_key`.
+- The [credential driver](../drivers.md) — `team_id`, `key_id`, `client_id`, `private_key`.
 - `config('apple-oauth.client_secret_ttl')` — clamped to `[60, 15_777_000]`.
 - `config('apple-oauth.client_secret_leeway')` — clamped so it never consumes the full TTL (`leeway >= ttl` falls back to `floor( $ttl / 2 )`).
 
@@ -90,7 +92,7 @@ Reads from:
 
 Any of these failing throws:
 
-```
+```text
 Apple OAuth private_key must be a P-256 (prime256v1) EC key; ES256 does not accept other curves.
 ```
 

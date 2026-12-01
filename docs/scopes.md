@@ -1,10 +1,11 @@
 ---
 title: Scopes
+menu_order: 56
 ---
 
 # Scopes
 
-Apple's Sign in with Apple flow uses **scopes** to gate what identity data the authorization returns. `artisanpack-ui/apple-oauth` lets any installed service package contribute scopes and unions them into a single consent screen.
+Apple's Sign in with Apple flow uses **scopes** to gate what identity data the authorization returns. `artisanpack-ui/apple-oauth` requests both of the scopes Apple offers and keeps a registry so that future Apple scopes can be added without an API change.
 
 ## What Apple actually exposes
 
@@ -13,7 +14,7 @@ Sign in with Apple exposes only two scopes today:
 - `name` — releases the user's display name in the one-shot `user` payload on the first authorization.
 - `email` — releases the user's email address on the id_token's `email` claim.
 
-Apple gates the one-shot `user` payload on requesting **both** `name` and `email`, so the package's baseline requests both. There's no per-service Apple scope for calendar, mail, or anything else — those services authenticate through their own protocols (CalDAV for iCloud calendars, IMAP/SMTP for Mail) using an app-specific password or OAuth-issued access token that this package brokers.
+Apple gates the one-shot `user` payload on requesting **both** `name` and `email`, so the package's baseline requests both. There's no Apple scope for iCloud Calendar, Contacts, Mail or anything else. Those services don't accept OAuth at all: CalDAV, CardDAV and IMAP/SMTP only take the user's Apple ID with an app-specific password over Basic auth, so this package can't reach them. See [What this package can't do](home.md#what-this-package-cant-do).
 
 Since Apple's scope surface is fixed, incremental consent doesn't apply — a connected user has both scopes granted, and there's nothing more to ask for.
 
@@ -29,11 +30,11 @@ Since Apple's scope surface is fixed, incremental consent doesn't apply — a co
 
 `ScopeRegistry::all()` returns the de-duplicated, trimmed union. Empty strings are dropped, and duplicates across the three sources are collapsed.
 
-The registry is shaped generically so future Apple-issued scopes (or a bring-your-own baseline in a downstream broker) can be layered in without a signature change.
+The registry is shaped generically so future Apple-issued scopes (or a bring-your-own baseline in an OAuth broker) can be layered in without a signature change.
 
-## Registering scopes from a service package
+## Registering future scopes
 
-The filter hook exists as a forward-compatible seam for a future in which Apple issues additional scopes (or for a downstream broker that swaps the authorization endpoint entirely). **Do not use it to register a scope Apple does not recognize today — Apple rejects any authorization request that includes an unrecognized scope, so a fake registration will break sign-in.**
+The filter hook exists as a forward-compatible seam for a future in which Apple issues additional scopes (or for an OAuth broker that swaps the authorization endpoint entirely). **Do not use it to register a scope Apple does not recognize today — Apple rejects any authorization request that includes an unrecognized scope, so a fake registration will break sign-in.**
 
 The wiring, for that future day:
 

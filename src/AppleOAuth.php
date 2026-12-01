@@ -61,8 +61,8 @@ class AppleOAuth
     }
 
     /**
-     * Access the consumer-facing manager (authorized HTTP requests +
-     * the token-provider seam) downstream Apple API clients build on.
+     * Access the manager that hands out a connection's current access
+     * token (and a request pre-authorized with it).
      *
      * @since 1.0.0
      */

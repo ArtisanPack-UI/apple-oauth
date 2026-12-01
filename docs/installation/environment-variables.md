@@ -1,5 +1,6 @@
 ---
 title: Environment Variables
+menu_order: 40
 ---
 
 # Environment Variables
@@ -10,13 +11,13 @@ Every env var `artisanpack-ui/apple-oauth` reads, what it maps to, and what happ
 
 | Env | Default | Config key | Meaning |
 |---|---|---|---|
-| `APPLE_OAUTH_DRIVER` | `config` | `apple-oauth.driver` | Which [credential driver](Drivers) resolves at runtime: `config`, `database`, or `cms`. |
+| `APPLE_OAUTH_DRIVER` | `config` | `apple-oauth.driver` | Which [credential driver](../drivers.md) resolves at runtime: `config`, `database`, or `cms`. |
 
 ## OAuth mode and broker (since 1.1.0)
 
 | Env | Default | Config key | Meaning |
 |---|---|---|---|
-| `APPLE_OAUTH_MODE` | `direct` | `apple-oauth.mode` | `direct` or `broker`. See [Broker Mode](Broker-Mode). |
+| `APPLE_OAUTH_MODE` | `direct` | `apple-oauth.mode` | `direct` or `broker`. See [Broker Mode](../broker-mode.md). |
 | `APPLE_OAUTH_BROKER_URL` | — | `apple-oauth.broker.url` | Broker base URL. HTTPS required, except for `localhost`, `*.localhost`, `*.test`, and loopback IPs. |
 | `APPLE_OAUTH_BROKER_SITE_ID` | — | `apple-oauth.broker.site_id` | This site's ID at the broker. |
 | `APPLE_OAUTH_BROKER_SITE_SECRET` | — | `apple-oauth.broker.site_secret` | This site's broker secret (`{id}\|{plain}`), sent as a bearer token. Treat it like a password. |
@@ -26,7 +27,7 @@ In broker mode, the credential values below aren't needed.
 
 ## Credential values
 
-Only the `config` driver reads these directly. The `database` and `cms` drivers persist the same values through `save()` — see their own pages under [Credential Drivers](Drivers).
+Only the `config` driver reads these directly. The `database` and `cms` drivers persist the same values through `save()` — see their own pages under [Credential Drivers](../drivers.md).
 
 | Env | Config key | Required? | Meaning |
 |---|---|---|---|
@@ -44,7 +45,7 @@ Only the `config` driver reads these directly. The `database` and `cms` drivers 
 | `APPLE_OAUTH_CLIENT_SECRET_TTL` | `apple-oauth.client_secret_ttl` | `3600` | Lifetime of minted `client_secret` JWTs, in seconds. Clamped to Apple's six-month max (`15_777_000`). Values below 60 fall back to the default. |
 | `APPLE_OAUTH_CLIENT_SECRET_LEEWAY` | `apple-oauth.client_secret_leeway` | `30` | Seconds subtracted from `client_secret_ttl` when caching, so a warmed JWT is never handed out on the edge of expiry. Clamped so it never consumes the full TTL. |
 
-Details: [Client-Secret JWT](Client-Secret).
+Details: [Client-Secret JWT](../client-secret.md).
 
 ## User model
 

@@ -10,6 +10,7 @@ use ArtisanPackUI\AppleOAuth\OAuth\AppleClient;
 use ArtisanPackUI\AppleOAuth\OAuth\AppleCredentials;
 use ArtisanPackUI\AppleOAuth\OAuth\AppleUserProfile;
 use ArtisanPackUI\AppleOAuth\OAuth\TokenResponse;
+use ArtisanPackUI\AppleOAuth\Tokens\TokenManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -208,6 +209,21 @@ it( 'returns a profile-less refresh response when Apple sends no id_token', func
     expect( $tokens->profile )->toBeNull();
     expect( $tokens->tokenType )->toBe( 'MAC' );
     expect( $tokens->expiresAt )->toBeNull();
+} );
+
+it( 'times out a refresh before the token manager\'s refresh lock expires', function (): void {
+    $timeout = null;
+
+    Http::fake( function ( $request, array $options ) use ( &$timeout ) {
+        $timeout = $options['timeout'] ?? null;
+
+        return Http::response( [ 'access_token' => 'fresh' ] );
+    } );
+
+    $this->client->refresh( 'raw-refresh' );
+
+    expect( $timeout )->toBe( AppleClient::REFRESH_TIMEOUT_SECONDS );
+    expect( AppleClient::REFRESH_TIMEOUT_SECONDS )->toBeLessThan( TokenManager::REFRESH_LOCK_SECONDS );
 } );
 
 it( 'reports invalid_grant on a revoked refresh token', function (): void {

@@ -1,12 +1,14 @@
 ---
 title: ConfigurationRepository
+menu_order: 100
+redirect_from: api-reference/configuration-repository
 ---
 
-# `ConfigurationRepository`
+# ConfigurationRepository
 
-`ArtisanPackUI\AppleOAuth\Contracts\ConfigurationRepository` is the contract every credential driver implements. Prose walkthrough: [Credential Drivers](Drivers).
+`ArtisanPackUI\AppleOAuth\Contracts\ConfigurationRepository` is the contract every credential driver implements. Prose walkthrough: [Credential Drivers](../drivers.md).
 
-OAuth tokens are **not** stored here — see [`AppleConnection`](API-Reference/Connection-Model) for per-user access, refresh, and id tokens. The credentials modelled here are the ones needed to bootstrap the flow: the Services ID (`client_id`), the Apple Developer `team_id`, the `key_id` of the signing key, the `private_key` contents or path, the OAuth `redirect_uri`, and an optional pre-minted static `client_secret` JWT for local testing.
+OAuth tokens are **not** stored here — see [`AppleConnection`](connection-model.md) for per-user access, refresh, and id tokens. The credentials modelled here are the ones needed to bootstrap the flow: the Services ID (`client_id`), the Apple Developer `team_id`, the `key_id` of the signing key, the `private_key` contents or path, the OAuth `redirect_uri`, and an optional pre-minted static `client_secret` JWT for local testing.
 
 ## Interface
 
@@ -34,7 +36,7 @@ Each returns the stored value or `null` when unset / cleared / (for encrypted dr
 | `getClientId()` | The Services ID from Apple Developer. | e.g. `com.acme.app.web`. |
 | `getTeamId()` | 10-character Apple Developer team ID. | Not required when a pre-minted `client_secret` is on file. |
 | `getKeyId()` | 10-character Key ID. | Not required when a pre-minted `client_secret` is on file. |
-| `getPrivateKey()` | Absolute path to a `.p8` file, or inline PEM. | Not required when a pre-minted `client_secret` is on file. [`ClientSecretGenerator`](API-Reference/Client-Secret-Generator) detects the shape by whether the trimmed value starts with `-----BEGIN`. |
+| `getPrivateKey()` | Absolute path to a `.p8` file, or inline PEM. | Not required when a pre-minted `client_secret` is on file. [`ClientSecretGenerator`](client-secret-generator.md) detects the shape by whether the trimmed value starts with `-----BEGIN`. |
 | `getRedirectUri()` | Absolute HTTPS URL. | Must match the Services ID's Return URLs list. |
 | `getClientSecret()` | Pre-minted JWT string. | Bypasses the ES256 signer entirely when set. Intended for local testing. |
 
@@ -42,9 +44,9 @@ Each returns the stored value or `null` when unset / cleared / (for encrypted dr
 
 Persist a full credential set. Accepted keys: `client_id`, `team_id`, `key_id`, `private_key`, `redirect_uri`, `client_secret`. Any omitted key clears the corresponding stored value.
 
-The [`config` driver](Drivers/Config) is read-only and throws `RuntimeException` here.
+The [`config` driver](../drivers/config.md) is read-only and throws `RuntimeException` here.
 
-The [`database`](Drivers/Database) and [`cms`](Drivers/CMS) drivers persist a single credential row. Sensitive fields (`private_key`, `client_secret`) are encrypted before storage — the `database` driver encrypts inline via `$this->encrypter->encryptString()`; the `cms` driver passes plaintext through and lets sanitize callbacks (registered by the service provider) handle encryption at the Settings layer.
+The [`database`](../drivers/database.md) and [`cms`](../drivers/cms.md) drivers persist a single credential row. Sensitive fields (`private_key`, `client_secret`) are encrypted before storage — the `database` driver encrypts inline via `$this->encrypter->encryptString()`; the `cms` driver passes plaintext through and lets sanitize callbacks (registered by the service provider) handle encryption at the Settings layer.
 
 ## `isConfigured(): bool`
 
@@ -99,6 +101,6 @@ Ships ahead of the package provider's binding thanks to Laravel's normal provide
 
 ## Related drivers
 
-- [`ConfigDriver`](Drivers/Config) — reads from `config/apple-oauth.php` / `.env`. Read-only.
-- [`DatabaseDriver`](Drivers/Database) — encrypted `apple_configurations` row, atomic upsert.
-- [`CmsSettingsDriver`](Drivers/CMS) — Settings-module integration, fail-fast when the CMS framework isn't installed.
+- [`ConfigDriver`](../drivers/config.md) — reads from `config/apple-oauth.php` / `.env`. Read-only.
+- [`DatabaseDriver`](../drivers/database.md) — encrypted `apple_configurations` row, atomic upsert.
+- [`CmsSettingsDriver`](../drivers/cms.md) — Settings-module integration, fail-fast when the CMS framework isn't installed.

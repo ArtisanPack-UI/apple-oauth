@@ -1,5 +1,6 @@
 ---
 title: Broker Mode
+menu_order: 48
 ---
 
 # Broker Mode
@@ -29,7 +30,7 @@ APPLE_OAUTH_BROKER_RETURN_URL=https://acme.example.com/apple/callback
 | `apple-oauth.broker.site_secret` | `APPLE_OAUTH_BROKER_SITE_SECRET` | This site's secret, in the broker's `{id}\|{plain}` form. Sent as the bearer token on `/token` and `/refresh`. |
 | `apple-oauth.broker.return_url` | `APPLE_OAUTH_BROKER_RETURN_URL` | Where the broker sends the browser back with its one-time `code`. Must be on the URL the site registered with the broker. |
 
-In broker mode, the `client_id`, `team_id`, `key_id`, `private_key`, `client_secret`, and `redirect_uri` settings (and the [credential driver](Drivers)) are not used.
+In broker mode, the `client_id`, `team_id`, `key_id`, `private_key`, `client_secret`, and `redirect_uri` settings (and the [credential driver](drivers.md)) are not used.
 
 Check the mode at runtime with:
 
@@ -57,7 +58,7 @@ If any of the three values is empty after the filter runs, the broker counts as 
 
 Your connect and callback routes call the same `OAuthManager` methods as in direct mode. The mode switch happens inside them.
 
-```
+```text
 Your app                        Broker                         Apple
    │  authorizationUrl()           │                              │
    │  (state + user_id → session)  │                              │
@@ -74,16 +75,18 @@ Your app                        Broker                         Apple
 
 `OAuthManager::authorizationUrl( $userId )` returns a **signed broker `/authorize` link**, not Apple's consent URL:
 
-```
+```text
 {broker.url}/api/v1/oauth/apple/authorize?site_id=…&state=…&return_url=…&expires=…&scopes=…&signature=…
 ```
 
 - `state` is a random 40-character string. It's stored in the session together with the user ID. No nonce is stored, because the broker runs the nonce with Apple itself.
 - `expires` is five minutes out. The broker accepts at most ten, so this leaves room for clock skew.
-- `signature` is an HMAC-SHA256 over `"apple\n" . <sorted query string>`. The key is the SHA-256 of the plain part of the site secret (everything after the `|`).
-- `scopes` is the [`ScopeRegistry`](Scopes) union, or your `$override`.
+- `signature` is an HMAC-SHA256 over `"apple\n" . <sorted query string>`. The key is `hash_hmac( 'sha256', 'jmwd-workshop:oauth-authorize', $secretPart )`, where `$secretPart` is the plain part of the site secret (everything after the `|`). It's never the SHA-256 the broker stores, so a leak of the broker's database alone can't forge links.
 
-Throws [`OAuthException`](API-Reference/Exceptions#oauthexception) when the broker isn't configured or `broker.return_url` is empty.
+> **Upgrading from 1.1 or 1.2:** those versions keyed links with `hash( 'sha256', $secretPart )`, which the broker no longer accepts. A site registered before the broker switched keys needs a new site secret from the broker admin (or must register again) before it can connect an account.
+- `scopes` is the [`ScopeRegistry`](scopes.md) union, or your `$override`.
+
+Throws [`OAuthException`](reference/exceptions.md#oauthexception) when the broker isn't configured or `broker.return_url` is empty.
 
 ### Callback
 
@@ -127,17 +130,19 @@ Route::get( '/apple/callback', function ( Request $request ) {
 
 `handleCallback()` verifies `state` against the session exactly as in direct mode. Then it POSTs the one-time code to `{broker.url}/api/v1/oauth/token`, authenticated with the site secret. The id_token `sub` from the broker's response becomes the profile's `sub`, which is Apple's stable user ID. If the response has no usable id_token, the exchange throws, because the connection can't be tied to an Apple account without it. The broker's `account_email` and `account_name` take precedence over the id_token's claims. The name lands on `$response->profile->displayName`, and `$response->profile->fullName()` returns it.
 
-`isTrustedRenewUrl()` only accepts a `renew_url` on the broker's own host, over HTTPS (or HTTP for a plain-HTTP local broker). It also rejects URLs that PHP and browsers could parse differently, such as ones with backslashes, whitespace, control characters or userinfo, so a forged `https://evil.test\@broker.test/renew` isn't trusted. See [`BrokerClient::isTrustedRenewUrl()`](API-Reference/Broker-Client) for the full rules.
+`isTrustedRenewUrl()` only accepts a `renew_url` on the broker's own host, over HTTPS (or HTTP for a plain-HTTP local broker). It also rejects URLs that PHP and browsers could parse differently, such as ones with backslashes, whitespace, control characters or userinfo, so a forged `https://evil.test\@broker.test/renew` isn't trusted. See [`BrokerClient::isTrustedRenewUrl()`](reference/broker-client.md) for the full rules.
 
 ### Refresh
 
-`TokenManager::refresh()` and `getValidAccessToken()` POST the stored refresh token to `{broker.url}/api/v1/oauth/refresh` with `provider=apple`. Refreshes don't need Apple credentials. Error handling follows direct mode, plus one extra case:
+`TokenManager::refresh()` and `getValidAccessToken()` POST the stored refresh token to `{broker.url}/api/v1/oauth/refresh` with `provider=apple`. Refreshes don't need Apple credentials. Refreshes of one connection are serialized with a cache lock (when the cache store supports locks): a request that waited for another's refresh uses the tokens it saved instead of refreshing again. Error handling follows direct mode, plus these cases:
 
 | Broker response | Exception | Connection |
 |---|---|---|
 | `invalid_grant` | `TokenRefreshException`, `getError() === 'invalid_grant'` | Marked **disconnected**. The user must reconnect. |
-| HTTP `402` / `license_expired` | [`LicenseExpiredException`](API-Reference/Exceptions#licenseexpiredexception) with `getRenewUrl()` | **Stays connected.** Refreshes resume once the license is renewed. |
+| HTTP `409` / `refresh_superseded` | `TokenRefreshException`, `getError() === 'refresh_superseded'` | **Stays connected.** Another request rotated the refresh token moments ago. If it has saved its tokens by the time the error arrives, those are returned instead of throwing. |
+| HTTP `402` / `license_expired` | [`LicenseExpiredException`](reference/exceptions.md#licenseexpiredexception) with `getRenewUrl()` | **Stays connected.** Refreshes resume once the license is renewed. |
 | Anything else | `TokenRefreshException`, `getError()` = broker's code | Left as-is. Transient, so retry later. |
+| Another request held the refresh lock for more than 10 seconds | `TokenRefreshException`, `getError() === 'refresh_in_progress'` | Left as-is. |
 | Broker not configured | `TokenRefreshException`, `getError() === 'broker_not_configured'` | Left as-is. |
 
 ```php
@@ -158,7 +163,7 @@ try {
 
 ## Using the broker client directly
 
-`AppleOAuth::broker()` returns the [`BrokerClient`](API-Reference/Broker-Client) built from config (or the filter). Pass [`BrokerCredentials`](API-Reference/Broker-Client#brokercredentials) to talk to a different broker:
+`AppleOAuth::broker()` returns the [`BrokerClient`](reference/broker-client.md) built from config (or the filter). Pass [`BrokerCredentials`](reference/broker-client.md#brokercredentials) to talk to a different broker:
 
 ```php
 use ArtisanPackUI\AppleOAuth\Broker\BrokerCredentials;
@@ -174,7 +179,7 @@ $tokens = $client->refresh( $refreshToken );
 
 ## Building a broker
 
-If you're building the broker side rather than consuming one, use the [stateless client](Stateless-Client). It runs the Apple leg from runtime credentials without touching the session or database, and `TokenResponse::toArray()` renders the exact JSON shape `BrokerClient` expects back.
+If you're building the broker side rather than consuming one, use the [stateless client](stateless-client.md). It runs the Apple leg from runtime credentials without touching the session or database, and `TokenResponse::toArray()` renders the exact JSON shape `BrokerClient` expects back.
 
 ---
-Continue to [Stateless Client](Stateless-Client) →
+Continue to [Stateless Client](stateless-client.md) →

@@ -1,14 +1,16 @@
 ---
 title: AppleConnection
+menu_order: 110
+redirect_from: api-reference/connection-model
 ---
 
-# `AppleConnection`
+# AppleConnection
 
-`ArtisanPackUI\AppleOAuth\Models\AppleConnection` — the Eloquent model representing a connected Apple account for a user. Prose walkthrough: [Connection Model](Connection-Model). This page is the terse reference.
+`ArtisanPackUI\AppleOAuth\Models\AppleConnection` — the Eloquent model representing a connected Apple account for a user. Prose walkthrough: [Connection Model](../connection-model.md). This page is the terse reference.
 
 ## Table
 
-`apple_connections`. Unique on `user_id`. Full schema: [Connection Model → Table](Connection-Model#table-apple_connections).
+`apple_connections`. Unique on `user_id`. Full schema: [Connection Model → Table](../connection-model.md#table-apple_connections).
 
 ## Constants
 
@@ -61,7 +63,7 @@ Relationship to the user model named by `config('apple-oauth.user_model')` (defa
 
 ### `isExpired(): bool`
 
-`true` when `expires_at` is null or within 60 seconds of now. See [Connection Model → isExpired()](Connection-Model#isexpired-bool).
+`true` when `expires_at` is null or within 60 seconds of now. See [Connection Model → isExpired()](../connection-model.md#isexpired-bool).
 
 ### `isConnected(): bool`
 
@@ -73,7 +75,7 @@ Normalizes the `scopes` cast array to `list<string>`. Returns `[]` when `scopes`
 
 ### `markDisconnected( ?string $reason = null ): void`
 
-Sets `status = STATUS_DISCONNECTED`, `disconnect_reason = $reason`, and saves. Called by [`TokenManager::refresh()`](API-Reference/Token-Manager) automatically on `invalid_grant`.
+Sets `status = STATUS_DISCONNECTED`, `disconnect_reason = $reason`, and saves. Called by [`TokenManager::refresh()`](token-manager.md) automatically on `invalid_grant`.
 
 ## Casts method
 
@@ -94,7 +96,7 @@ protected function casts(): array
 
 ## `AppleUserProfile`
 
-`ArtisanPackUI\AppleOAuth\OAuth\AppleUserProfile` — immutable identity value object; not persisted as a model. See [OAuth Manager → AppleUserProfile](API-Reference/OAuth-Manager#appleuserprofile).
+`ArtisanPackUI\AppleOAuth\OAuth\AppleUserProfile` — immutable identity value object; not persisted as a model. See [OAuth Manager → AppleUserProfile](oauth-manager.md#appleuserprofile).
 
 ## Common queries
 

@@ -1,14 +1,15 @@
 ---
 title: Tokens
+menu_order: 60
 ---
 
 # Tokens
 
-`ArtisanPackUI\AppleOAuth\Tokens\TokenManager` owns token persistence and refresh. Downstream service packages don't call it directly — they resolve tokens through the [`TokenProvider`](API-Reference/Token-Provider) seam — but you use `TokenManager` when persisting a fresh `TokenResponse` after a callback and when you need to force a refresh in an edge case.
+`ArtisanPackUI\AppleOAuth\Tokens\TokenManager` owns token persistence and refresh. Code that only needs the current access token resolves it through the [`TokenProvider`](reference/token-provider.md) contract. You use `TokenManager` to persist a fresh `TokenResponse` after a callback and to force a refresh, for example to [check that the Apple link is still active](usage.md#check-that-the-apple-link-is-still-active).
 
 ## Persisting the callback's `TokenResponse`
 
-After [`OAuthManager::handleCallback()`](Oauth/Callback) returns a [`TokenResponse`](API-Reference/OAuth-Manager#tokenresponse), persist it:
+After [`OAuthManager::handleCallback()`](oauth/callback.md) returns a [`TokenResponse`](reference/oauth-manager.md#tokenresponse), persist it:
 
 ```php
 use ArtisanPackUI\AppleOAuth\Facades\AppleOAuth;
@@ -21,15 +22,15 @@ $connection = AppleOAuth::tokens()->store( $response );
 1. `AppleConnection::firstOrNew( [ 'user_id' => $response->userId ] )` — creates a fresh row for first authorization, or loads the existing row for a reconnect.
 2. Assigns `apple_user_id` (from the id_token's validated `sub`), `access_token`, `id_token`, `token_type`, `expires_at`, `status = 'connected'`, and clears `disconnect_reason`.
 3. Keeps the existing `apple_user_id` when `profile` is null, and writes `scopes` when the response reports any. *Since 1.1.0.*
-4. Preserves the existing `email` when the incoming `profile->email` is null (Apple omits it on re-authorizations after the first).
+4. Preserves the existing `email` when the incoming `profile->email` is null (so a response without it never clears the saved address).
 5. Preserves the existing `refresh_token` when the incoming `refreshToken` is null or empty (Apple only emits refresh tokens on the initial authorization for a given grant).
 6. Saves.
 
-Returns the persisted `AppleConnection`. `store()` throws `OAuthException` when `$response->userId` is null. A response from the [stateless client](Stateless-Client) needs `->withUserId( $id )` first. Full column reference: [Connection Model](Connection-Model).
+Returns the persisted `AppleConnection`. `store()` throws `OAuthException` when `$response->userId` is null. A response from the [stateless client](stateless-client.md) needs `->withUserId( $id )` first. Full column reference: [Connection Model](connection-model.md).
 
 ## Getting a valid access token
 
-Downstream code should type-hint the [`TokenProvider`](API-Reference/Token-Provider) contract:
+Code that needs the token should type-hint the [`TokenProvider`](reference/token-provider.md) contract:
 
 ```php
 use ArtisanPackUI\AppleOAuth\Contracts\TokenProvider;
@@ -71,7 +72,7 @@ public function isExpired(): bool
 }
 ```
 
-So the manager refreshes proactively — no API call ever ships with a token about to die mid-request.
+So the manager refreshes proactively — a token it hands out is never about to expire.
 
 Missing `expires_at` (which shouldn't happen but Apple's response is technically allowed to omit `expires_in`) is treated as expired: the next call triggers a refresh.
 
@@ -87,14 +88,14 @@ Bypasses the expiry check and always hits `/auth/token`. Useful in tests or when
 
 ## What happens during refresh
 
-`TokenManager::refresh()` delegates the HTTP call to the stateless [`AppleClient::refresh()`](API-Reference/Apple-Client#refresh) (since 1.1.0). In [broker mode](Broker-Mode#refresh) it uses [`BrokerClient::refresh()`](API-Reference/Broker-Client) instead, which needs no Apple credentials. The direct-mode steps are:
+`TokenManager::refresh()` delegates the HTTP call to the stateless [`AppleClient::refresh()`](reference/apple-client.md#refresh) (since 1.1.0). In [broker mode](broker-mode.md#refresh) it uses [`BrokerClient::refresh()`](reference/broker-client.md) instead, which needs no Apple credentials. The direct-mode steps are:
 
 1. If no refresh token is on file → `$connection->markDisconnected( 'Missing refresh token.' )` and throws `TokenRefreshException("No refresh token stored for this connection.")`.
-2. Reads `client_id` from the [credential driver](Drivers). Missing → `TokenRefreshException("Apple OAuth credentials are not configured.")`.
-3. Reads or mints `client_secret` — the pre-minted static value if configured, else [`ClientSecretGenerator::generate()`](Client-Secret) mints a fresh ES256 JWT.
+2. Reads `client_id` from the [credential driver](drivers.md). Missing → `TokenRefreshException("Apple OAuth credentials are not configured.")`.
+3. Reads or mints `client_secret` — the pre-minted static value if configured, else [`ClientSecretGenerator::generate()`](client-secret.md) mints a fresh ES256 JWT.
 4. Refuses cleartext. If `apple-oauth.endpoints.token` isn't `https://` → `TokenRefreshException("Apple token endpoint must use HTTPS; refusing to transmit client_secret in cleartext.")`.
 5. POSTs to `/auth/token`:
-   ```
+   ```text
    client_id      = <from config driver>
    client_secret  = <static or minted JWT>
    refresh_token  = <from connection>
@@ -138,13 +139,13 @@ The manager marks the connection disconnected with reason `"Refresh token revoke
 
 ### `LicenseExpiredException` (broker mode)
 
-The broker refused the refresh because the site's license has lapsed (HTTP 402). The connection is **not** disconnected. Show the user [`$e->getRenewUrl()`](API-Reference/Exceptions#licenseexpiredexception), and refreshes resume once the license is renewed. Catch it before `TokenRefreshException`, which it extends.
+The broker refused the refresh because the site's license has lapsed (HTTP 402). The connection is **not** disconnected. Show the user [`$e->getRenewUrl()`](reference/exceptions.md#licenseexpiredexception), and refreshes resume once the license is renewed. Catch it before `TokenRefreshException`, which it extends.
 
 ### `Apple token refresh failed: <other error>`
 
 Any other error (`invalid_client`, `invalid_request`, etc.) — usually a misconfiguration. The connection is **not** marked disconnected in this case; the caller can retry after fixing config. Only `invalid_grant` triggers auto-disconnect.
 
-## Handling exceptions in service packages
+## Handling refresh exceptions
 
 ```php
 use ArtisanPackUI\AppleOAuth\Contracts\TokenProvider;
@@ -201,4 +202,4 @@ $connection->save();
 expect( AppleOAuth::tokens()->getValidAccessToken( $connection ) )->toBe( 'new-token' );
 ```
 
-The manager resolves its HTTP client from `Illuminate\Http\Client\Factory`, which `Http::fake()` swaps in transparently. More patterns: [Testing](Testing).
+The manager resolves its HTTP client from `Illuminate\Http\Client\Factory`, which `Http::fake()` swaps in transparently. More patterns: [Testing](advanced/testing.md).

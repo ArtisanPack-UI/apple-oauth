@@ -4,6 +4,7 @@ As an open source project, ArtisanPack UI is open to contributions from everyone
 
 ## Table of Contents
 
+- [Working on apple-oauth](#working-on-apple-oauth)
 - [Code of Conduct](#code-of-conduct)
 - [Ways to Contribute](#ways-to-contribute)
 - [Getting Started](#getting-started)
@@ -14,6 +15,80 @@ As an open source project, ArtisanPack UI is open to contributions from everyone
 - [Milestone Strategy](#milestone-strategy)
 - [Forking and Contributing](#forking-and-contributing)
 - [Naming Conventions](#naming-conventions)
+
+## Working on apple-oauth
+
+This section covers what's specific to `artisanpack-ui/apple-oauth`. The rest of this guide applies to every ArtisanPack UI project.
+
+### Development setup
+
+Clone the package, then pull it into a Laravel app through a Composer path repository so your changes show up immediately:
+
+```json
+{
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../apple-oauth",
+            "options": { "symlink": true }
+        }
+    ],
+    "require": {
+        "artisanpack-ui/apple-oauth": "@dev"
+    }
+}
+```
+
+Install the package's own dependencies from the package root:
+
+```bash
+composer install
+```
+
+### Running the tests
+
+```bash
+composer test
+./vendor/bin/pest tests/Feature/OAuthManagerTest.php
+./vendor/bin/pest --filter="rejects a callback whose state does not match"
+```
+
+The suite uses Orchestra Testbench with an in-memory SQLite database.
+
+### Code style
+
+```bash
+composer lint      # php-cs-fixer --dry-run + phpcs
+composer fix       # php-cs-fixer fix
+composer cs        # phpcs only
+composer cs:fix    # phpcbf
+```
+
+The package uses WordPress-style spacing (`if ( $condition )`, `[ 'key' => 'value' ]`), Yoda conditions, aligned operators and trailing commas in multiline lists. `composer fix` handles most of it, and `composer cs` catches the rest.
+
+**Don't run `vendor/bin/pint` in this package.** Plain Pint strips the WordPress-style spacing and reformats every file. If it happens by mistake, delete `.php-cs-fixer.cache` and run `composer fix`.
+
+### Branches and pull requests
+
+- `main` is release-only.
+- `release/x.y` is the integration branch for each milestone. Cut `feature/*`, `bugfix/*`, `chore/*` and `docs/*` branches from the current `release/*` branch and open pull requests against it, not `main`.
+- Commit messages use conventional commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`, `ci:`).
+
+Every pull request needs:
+
+1. **A test.** Every behavior change gets a Pest test, and bug fixes get a regression test.
+2. **Docs.** Public API, config or observable behavior changes update the matching page in `docs/` in the same pull request.
+3. **A changelog entry** under `## [Unreleased]` in `CHANGELOG.md`.
+4. **Green CI:** `composer lint`, `composer test` and the docs-lint workflow.
+
+### Writing docs
+
+The docs in `docs/` follow the [ArtisanPack UI documentation standard](https://github.com/ArtisanPack-UI/.github/blob/main/DOCS_STANDARD.md): kebab-case file names, `title` and `menu_order` front matter, one H1 matching the title, relative `.md` links, and a section's landing page beside its folder (`oauth.md` next to `oauth/`). Check your changes locally before pushing:
+
+```bash
+curl -sO https://raw.githubusercontent.com/ArtisanPack-UI/.github/main/scripts/docs-lint.mjs
+node docs-lint.mjs docs --archetype=package
+```
 
 ## Code of Conduct
 

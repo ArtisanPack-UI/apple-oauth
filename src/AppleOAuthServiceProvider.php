@@ -118,10 +118,11 @@ class AppleOAuthServiceProvider extends ServiceProvider
                 $app->make( HttpFactory::class ),
                 $app->make( ClientSecretGenerator::class ),
                 $app->make( ConfigurationRepository::class ),
+                $app->make( CacheRepository::class ),
             );
         } );
 
-        // The downstream seam: a small contract that hands back a
+        // The token seam: a small contract that hands back a
         // currently-valid access token for an AppleConnection. Bound as a
         // singleton against its default implementation so consumers can
         // type-hint the contract, and apps or tests can rebind it to a
@@ -160,6 +161,8 @@ class AppleOAuthServiceProvider extends ServiceProvider
     {
         $this->loadMigrationsFrom( __DIR__ . '/../database/migrations' );
 
+        $this->registerTranslations();
+
         if ( $this->app->runningInConsole() ) {
             $this->publishes(
                 [ __DIR__ . '/../config/apple-oauth.php' => config_path( 'apple-oauth.php' ) ],
@@ -170,9 +173,43 @@ class AppleOAuthServiceProvider extends ServiceProvider
                 [ __DIR__ . '/../database/migrations' => database_path( 'migrations' ) ],
                 'apple-oauth-migrations',
             );
+
+            $this->publishes(
+                [ self::langPath() => $this->app->langPath( 'vendor/apple-oauth' ) ],
+                'apple-oauth-lang',
+            );
         }
 
         $this->registerCmsSettings();
+    }
+
+    /**
+     * Returns the path to the package's JSON translation catalogues.
+     *
+     * @since 1.3.0
+     *
+     * @return string
+     */
+    public static function langPath(): string
+    {
+        return dirname( __DIR__ ) . '/lang';
+    }
+
+    /**
+     * Loads the JSON translation catalogues.
+     *
+     * Catalogues published to `lang/vendor/apple-oauth` load after the
+     * package's own, so an app can override individual strings there (or in
+     * its own `lang/{locale}.json`, which always wins).
+     *
+     * @since 1.3.0
+     *
+     * @return void
+     */
+    protected function registerTranslations(): void
+    {
+        $this->loadJsonTranslationsFrom( self::langPath() );
+        $this->loadJsonTranslationsFrom( $this->app->langPath( 'vendor/apple-oauth' ) );
     }
 
     /**

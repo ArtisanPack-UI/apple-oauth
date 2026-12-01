@@ -1,5 +1,7 @@
 ---
 title: Testing
+menu_order: 10
+redirect_from: testing
 ---
 
 # Testing
@@ -34,7 +36,7 @@ Or use the `RefreshDatabase` trait in a normal Laravel `TestCase` — the packag
 
 ## Faking the `TokenProvider`
 
-The cheapest way to test downstream code is to rebind [`TokenProvider`](API-Reference/Token-Provider) to a hand-rolled fake:
+The cheapest way to test code that asks for an access token is to rebind [`TokenProvider`](../reference/token-provider.md) to a hand-rolled fake:
 
 ```php
 use ArtisanPackUI\AppleOAuth\Contracts\TokenProvider;
@@ -48,7 +50,7 @@ $this->app->instance( TokenProvider::class, new class implements TokenProvider {
 } );
 ```
 
-Zero HTTP fakes, zero credential setup, zero session gymnastics — the fake never touches Apple. Every downstream package should use this pattern for its own tests.
+Zero HTTP fakes, zero credential setup, zero session gymnastics — the fake never touches Apple.
 
 For failure paths:
 
@@ -177,7 +179,7 @@ expect( $connection->fresh()->disconnect_reason )
 
 ## Testing the client-secret signer
 
-For unit-testing code that touches [`ClientSecretGenerator`](API-Reference/Client-Secret-Generator), point `apple-oauth.client_secret` at a static string in your test's `setUp()` — the manager will use it verbatim and skip the ES256 signer entirely:
+For unit-testing code that touches [`ClientSecretGenerator`](../reference/client-secret-generator.md), point `apple-oauth.client_secret` at a static string in your test's `setUp()` — the manager will use it verbatim and skip the ES256 signer entirely:
 
 ```php
 config( [
@@ -327,18 +329,3 @@ it( 'keeps the connection when the license has expired', function (): void {
 
 A broker `/token` response must include an `id_token` whose payload has a `sub` claim, or the exchange throws. The signature isn't checked, so any three-segment JWT with a base64url JSON payload works in tests.
 
-## Running the package's own tests
-
-From the package directory:
-
-```bash
-composer test          # runs Pest
-composer lint          # php-cs-fixer --dry-run + phpcs
-composer fix           # php-cs-fixer fix
-```
-
-From this dev app (with the package symlinked):
-
-```bash
-php artisan test --compact
-```

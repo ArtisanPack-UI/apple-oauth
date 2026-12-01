@@ -1,14 +1,15 @@
 ---
 title: Stateless Client
+menu_order: 52
 ---
 
 # Stateless Client
 
 *Since 1.1.0.*
 
-[`AppleClient`](API-Reference/Apple-Client) is the stateless Sign in with Apple client that every Apple call in the package goes through. It never touches the session or the database. You supply the credentials, `state`, `nonce`, and scopes, and you get a [`TokenResponse`](API-Reference/OAuth-Manager#tokenresponse) back.
+[`AppleClient`](reference/apple-client.md) is the stateless Sign in with Apple client that every Apple call in the package goes through. It never touches the session or the database. You supply the credentials, `state`, `nonce`, and scopes, and you get a [`TokenResponse`](reference/oauth-manager.md#tokenresponse) back.
 
-In direct mode, [`OAuthManager`](Oauth) and [`TokenManager`](Tokens) are thin wrappers that add session handling and persistence around it. Use it directly when that wrapping gets in your way, mainly when you're **building an OAuth broker** that relays Sign in with Apple for apps it doesn't configure globally.
+In direct mode, [`OAuthManager`](oauth.md) and [`TokenManager`](tokens.md) are thin wrappers that add session handling and persistence around it. Use it directly when that wrapping gets in your way, mainly when you're **building an OAuth broker** that relays Sign in with Apple for apps it doesn't configure globally.
 
 ## Getting a client
 
@@ -29,7 +30,7 @@ $client = AppleOAuth::client( new AppleCredentials(
 ) );
 ```
 
-The client takes its endpoints from `apple-oauth.endpoints`. Set `clientSecret:` on `AppleCredentials` to send a pre-minted JWT instead of signing one. Otherwise the [`ClientSecretGenerator`](Client-Secret) mints and caches an ES256 JWT per (team, key, client) set through `generateFor()`.
+The client takes its endpoints from `apple-oauth.endpoints`. Set `clientSecret:` on `AppleCredentials` to send a pre-minted JWT instead of signing one. Otherwise the [`ClientSecretGenerator`](client-secret.md) mints and caches an ES256 JWT per (team, key, client) set through `generateFor()`.
 
 ## 1. Build the consent URL
 
@@ -77,7 +78,7 @@ $tokens = $client->refresh( $refreshToken );
 
 ## Relaying to a site
 
-`TokenResponse::toArray()` renders the broker's site-facing wire shape. A broker can return it as its JSON response verbatim, and the site's [`BrokerClient`](API-Reference/Broker-Client) reads it back with `TokenResponse::fromBroker()`:
+`TokenResponse::toArray()` renders the broker's site-facing wire shape. A broker can return it as its JSON response verbatim, and the site's [`BrokerClient`](reference/broker-client.md) reads it back with `TokenResponse::fromBroker()`:
 
 ```php
 return response()->json( $tokens->toArray() );
@@ -97,7 +98,7 @@ return response()->json( $tokens->toArray() );
 
 - **No session.** Generate, store, and check `state` and `nonce` yourself.
 - **No persistence.** Nothing is written to `apple_connections`.
-- **No id_token signature verification.** The same claim checks as the session flow apply. See [OAuth → Callback](Oauth/Callback).
+- **No id_token signature verification.** The same claim checks as the session flow apply. See [OAuth → Callback](oauth/callback.md).
 
 ---
-Continue to [Scopes](Scopes) →
+Continue to [Scopes](scopes.md) →
